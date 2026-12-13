@@ -14,6 +14,12 @@ const aws={
   bucket: process.env.AWS_S3_BUCKET_NAME
 }
 
+const cloudinary = {
+  cloudName: process.env.CLOUDINARY_CLOUD_NAME,
+  apiKey: process.env.CLOUDINARY_API_KEY,
+  apiSecret: process.env.CLOUDINARY_API_SECRET
+}
+
 export default {
   port: process.env.PORT || 5002,
   ip: process.env.IP || "0.0.0.0",
@@ -29,5 +35,7 @@ export default {
   jwt_access_expires_in: process.env.JWT_ACCESS_EXPIRES_IN || "3d",
   jwt_refresh_expires_in: process.env.JWT_REFRESH_EXPIRES_IN || "7d",
 
-  aws
+  aws ,
+  cloudinary 
+
 };
