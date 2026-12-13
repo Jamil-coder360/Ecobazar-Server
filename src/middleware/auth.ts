@@ -43,7 +43,7 @@ const auth = (...userRoles: string[]) => {
       throw new AppError(httpStatus.UNAUTHORIZED, 'You are not authorized');
     }
 
-    if (isUserExist.status === 'inactive') {
+    if (isUserExist.status === 'blocked') {
       throw new AppError(httpStatus.UNAUTHORIZED, 'your account is inactive');
     }
 

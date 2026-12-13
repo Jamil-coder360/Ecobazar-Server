@@ -1,9 +1,9 @@
 import type {Request, Response} from "express"
-import catchAsync from "../../utils/catchAsync";
-import genareteRandom from '../../utils/genarateRandom';
+import catchAsync from "../../utils/catchAsync.js";
+import genareteRandom from '../../utils/genarateRandom.js';
 import httpStatus from 'http-status';
-import sendResponse from '../../utils/sendResponse';
-import { uploadToS3 } from '../../utils/uploadToS3';
+import sendResponse from '../../utils/sendResponse.js';
+import { uploadToS3 } from '../../utils/uploadToS3.js';
 
 const uploadSingle=catchAsync(async(req:Request, res:Response)=>{
     const file = req.file ;

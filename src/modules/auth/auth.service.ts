@@ -1,17 +1,15 @@
 import httpStatus from "http-status";
-// import prisma from "../../config/prisma";
-import AppError from "../../middleware/apperror";
-import { email } from "zod";
-import config from "../../config";
+import AppError from "../../middleware/apperror.js";
 import jwt, { SignOptions } from "jsonwebtoken";
-import { isPasswordValid } from "./auth.utils";
-import bcrypt from "bcrypt";
-import { generateOTP } from "../../utils/otpGenarator";
+import { isPasswordValid } from "./auth.utils.js";
+import bcrypt from "bcryptjs";
+import { generateOTP } from "../../utils/otpGenarator.js";
 import moment from "moment";
 import path from "path";
-import { sendMail } from "../../utils/mailsender";
+import { sendMail } from "../../utils/mailsender.js";
 import fs from "fs";
-import prisma from "../../config/prisma";
+import config from "../../config/index.js";
+import prisma from "../../config/prisma.js";
 
 
 const login = async (payload: { email: string; password: string }) => {
@@ -49,7 +47,7 @@ const login = async (payload: { email: string; password: string }) => {
     );
   }
 
-  if (user.status === "inactive") {
+  if (user.status === "blocked") {
     throw new AppError(
       httpStatus.BAD_REQUEST,
       "Your account is inactive"
@@ -126,7 +124,7 @@ const changePassword = async (
   if (!user) throw new AppError(httpStatus.BAD_REQUEST, "user not found");
   if (user.isDeleted)
     throw new AppError(httpStatus.BAD_REQUEST, "this user account is delated ");
-  if (user.status === "inactive")
+  if (user.status === "blocked")
     throw new AppError(httpStatus.BAD_REQUEST, "this user account is inactive");
   if (isPasswordValid(payload.oldPassword, user.password as string) === false)
     throw new AppError(httpStatus.BAD_REQUEST, "old password is incorrect");
@@ -169,7 +167,7 @@ const forgatePassword = async (payload: { email: string }) => {
   if (!user) throw new AppError(httpStatus.BAD_REQUEST, "user not found");
   if (user.isDeleted)
     throw new AppError(httpStatus.BAD_REQUEST, "user is deleted or block  ");
-  if (user.status === "inactive")
+  if (user.status === "blocked")
     throw new AppError(httpStatus.BAD_REQUEST, "this user is inactive");
 
   const jwtPayload = {

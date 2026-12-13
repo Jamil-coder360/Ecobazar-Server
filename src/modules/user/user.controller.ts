@@ -1,7 +1,7 @@
 import httpStatus from "http-status";
-import sendResponse from "../../utils/sendResponse";
-import catchAsync from "../../utils/catchAsync";
-import userService from "./user.service";
+import sendResponse from "../../utils/sendResponse.js";
+import catchAsync from "../../utils/catchAsync.js";
+import userService from "./user.service.js";
 import { Request, Response } from "express";
 
 const createUser = catchAsync(async (req: Request, res: Response) => {

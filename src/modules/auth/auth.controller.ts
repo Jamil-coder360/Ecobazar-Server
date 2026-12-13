@@ -1,7 +1,8 @@
 import httpStatus from "http-status";
-import catchAsync from "../../utils/catchAsync";
-import sendResponse from "../../utils/sendResponse";
-import authService from "./auth.service";
+// import catchAsync from "../../utils/catchAsync";
+import sendResponse from "../../utils/sendResponse.js";
+import authService from "./auth.service.js";
+import catchAsync from "../../utils/catchAsync.js";
 
 
 const login = catchAsync(async (req, res) => {

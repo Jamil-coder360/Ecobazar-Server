@@ -1,10 +1,10 @@
 import httpStatus from "http-status";
 
-import AppError from "../../middleware/apperror";
-import { Prisma } from "@prisma/client";
-import prisma from "../../config/prisma";
-import config from "../../config";
-import bcrypt from "bcrypt";
+import AppError from "../../middleware/apperror.js";
+import { Prisma } from "../../generated/prisma/client.js";
+import prisma from "../../config/prisma.js";
+import config from "../../config/index.js";
+import bcrypt from "bcryptjs";
 
 const createUser = async (payload: Prisma.UserCreateInput) => {
   try {

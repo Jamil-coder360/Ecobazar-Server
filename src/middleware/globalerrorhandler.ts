@@ -1,7 +1,7 @@
 import { ErrorRequestHandler } from "express";
-import { TErrorSources } from "../interface/error";
-import AppError from "./apperror";
-import config from "../config";
+import { TErrorSources } from "../interface/error.js";
+import AppError from "./apperror.js";
+import config from "../config/index.js";
 
 export const globalErrorHandler: ErrorRequestHandler = (
   err,

@@ -1,8 +1,8 @@
 import httpStatus from "http-status";
-import config from "../config";
-import AppError from "../middleware/apperror";
+import config from "../config/index.js";
+import AppError from "../middleware/apperror.js";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
-import s3Clint from "../constant/aws";
+import s3Clint from "../constant/aws.js";
 
 export const uploadToS3 =async (file:any, fileName:string,)=>{
     const command = new PutObjectCommand({

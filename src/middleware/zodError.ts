@@ -1,5 +1,5 @@
 import { ZodError, type ZodIssue } from "zod";
-import { TGenericErrorResponse } from "../interface/error";
+import { TGenericErrorResponse } from "../interface/error.js";
 
 const handleZodError = (error: ZodError): TGenericErrorResponse => {
   const errorSources = error.issues.map((issue: ZodIssue) => {

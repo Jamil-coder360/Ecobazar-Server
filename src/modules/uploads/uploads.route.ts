@@ -1,6 +1,6 @@
 import { Router } from "express";
 import multer from "multer";
-import { uploadController } from "./uploads.controllers";
+import { uploadController } from "./uploads.controllers.js";
 
 const uploads= multer({storage:multer.memoryStorage()});
 const multiUpload = [{name:"images", maxCount:5 }, {name:"videos", maxCount:2}, ]

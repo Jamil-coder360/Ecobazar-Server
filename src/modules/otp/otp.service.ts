@@ -2,12 +2,12 @@ import httpStatus from "http-status";
 import moment from "moment";
 import path from "path";
 import fs from "fs";
-import { sendMail } from "../../utils/mailsender";
+import { sendMail } from "../../utils/mailsender.js";
 import jwt, { type JwtPayload } from "jsonwebtoken";
-import AppError from "../../middleware/apperror";
-import { generateOTP } from "../../utils/otpGenarator";
-import config from "../../config";
-import prisma from "../../config/prisma";
+import AppError from "../../middleware/apperror.js";
+import { generateOTP } from "../../utils/otpGenarator.js";
+import config from "../../config/index.js";
+import prisma from "../../config/prisma.js";
 // import verify from "../../../public/view/verification.html";
 
 const resendOtp = async (payload: { email: string }) => {
