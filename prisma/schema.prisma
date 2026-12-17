@@ -1,12 +1,39 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider = "prisma-client-js"
 }
-
 datasource db {
   provider = "mongodb"
   url      = env("DATABASE_URL")
 }
+
+model Cart {
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String @db.ObjectId @unique
+  couponId  String? @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+  coupon Coupons? @relation(fields: [couponId], references: [id])
+  items CartItem[]
+}
+
+model CartItem {
+  id            String @id @default(auto()) @map("_id") @db.ObjectId
+  cartId        String @db.ObjectId
+  productId     String? @db.ObjectId
+  optionValueId String? @db.ObjectId
+  quantity      Int
+  price         Float
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  cart Cart @relation(fields: [cartId], references: [id])
+  product Products? @relation(fields: [productId], references: [id])
+  optionValue ProductOptionValue? @relation(fields: [optionValueId], references: [id])
+}
+
+
 
 model User {
   id          String   @id @default(auto()) @map("_id") @db.ObjectId
@@ -32,6 +59,7 @@ model User {
   orders Orders[]
   payments Payments[]
   couponUsage CouponUsage[]
+  carts Cart[]
   notification Notification[]
 }
 
@@ -245,6 +273,7 @@ model Products {
   wishlists  Wishlist[]
   reviews  Reviews[]
   orderItems OrderItems[]
+  cartItems CartItem[]
 }
 
  model Images {
@@ -284,6 +313,7 @@ model ProductOptionValue {
   productOption     ProductOption?     @relation(fields: [productOptionId], references: [id])
   customOptionValue CustomOptionValue? @relation(fields: [customOptionValueId], references: [id])
   orderItems OrderItems[]
+  cartItems CartItem[]
 }
 
 
@@ -317,6 +347,7 @@ model Coupons {
 
   couponProducts CouponProduct[]
   couponUsage CouponUsage[]
+  carts Cart[]
   orders Orders[]
 }
 
@@ -431,6 +462,9 @@ model Reviews {
   productId String?   @db.ObjectId 
   rating    Float
   comment   String?
+  reply     String?
+  status    ReviewStatus @default(pending)
+  isDeleted Boolean @default(false)
   orderId   String  @db.ObjectId @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -528,4 +562,11 @@ enum PaymentStatus {
 enum CouponType {
   percentage
   fixed_amount
+}
+
+
+enum ReviewStatus {
+  pending
+  approved
+  rejected
 }

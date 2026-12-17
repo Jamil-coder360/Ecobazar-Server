@@ -1,7 +1,7 @@
 import { Router } from "express";
 import authController from "./auth.controller.js";
 import auth from "../../middleware/auth.js";
-import { Role } from "../../generated/prisma/client.js";
+import { Role } from "@prisma/client";
 
 const router:Router = Router();
 

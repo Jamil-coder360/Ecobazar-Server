@@ -1,16 +1,19 @@
-import { Prisma, PrismaClient } from "../generated/prisma/client.js";
+import { Prisma, PrismaClient } from "@prisma/client";
 
 const loggingExtension = Prisma.defineExtension({
   name: "logging",
   query: {
-    $allOperations: async ({ model, operation, args, query }: any) => {
+    $allOperations: async ({ model, operation, args, query }) => {
       console.log(`[Prisma] Model: ${model}, Action: ${operation}`);
 
       try {
         const res = await query(args);
         return res;
       } catch (err) {
-        console.error(`[Prisma] Error in ${model}, ${operation}`, err);
+        console.error(
+          `[Prisma] Error in ${model}, ${operation}`,
+          err
+        );
         throw err;
       }
     },

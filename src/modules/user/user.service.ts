@@ -1,7 +1,7 @@
 import httpStatus from "http-status";
 
 import AppError from "../../middleware/apperror.js";
-import { Prisma } from "../../generated/prisma/client.js";
+import { Prisma } from "@prisma/client";
 import prisma from "../../config/prisma.js";
 import config from "../../config/index.js";
 import bcrypt from "bcryptjs";
@@ -12,9 +12,15 @@ const createUser = async (payload: Prisma.UserCreateInput) => {
       throw new AppError(httpStatus.BAD_REQUEST, "Password is required");
     }
 
+    const saltRounds = Number(config.salt_rounds);
+
+    if (!Number.isInteger(saltRounds) || saltRounds < 1) {
+      throw new Error("Invalid salt_rounds configuration");
+    }
+
     const hashedPassword = await bcrypt.hash(
       payload.password,
-      Number(config.salt_rounds),
+      saltRounds
     );
 
     const user = await prisma.user.create({
@@ -24,15 +30,32 @@ const createUser = async (payload: Prisma.UserCreateInput) => {
       },
     });
 
-    return user;
+    // Never return password to the client
+    const { password, ...userWithoutPassword } = user;
+
+    return userWithoutPassword;
+
   } catch (error: unknown) {
+    console.error("CREATE USER ERROR:", error);
+
     if (error instanceof AppError) {
       throw error;
     }
 
+    // Duplicate email
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      throw new AppError(
+        httpStatus.CONFLICT,
+        "Email already exists"
+      );
+    }
+
     throw new AppError(
       httpStatus.INTERNAL_SERVER_ERROR,
-      "Failed to create user",
+      "Failed to create user"
     );
   }
 };
