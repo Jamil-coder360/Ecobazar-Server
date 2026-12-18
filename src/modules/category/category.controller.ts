@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import httpStatus from "http-status";
 import catchAsync from "../../utils/catchAsync.js";
 import sendResponse from "../../utils/sendResponse.js";
+import AppError from "../../middleware/apperror.js";
 import categoryService from "./category.service.js";
 
 const sendCategoryResponse = (
@@ -19,7 +20,38 @@ const sendCategoryResponse = (
 };
 
 const createCategory = catchAsync(async (req: Request, res: Response) => {
-  const result = await categoryService.createCategory(req.body);
+  const payload = { ...req.body };
+
+  if (payload.sortOrder !== undefined && payload.sortOrder !== "") {
+    const sortOrder = Number(payload.sortOrder);
+
+    if (!Number.isInteger(sortOrder)) {
+      throw new AppError(
+        httpStatus.BAD_REQUEST,
+        "sortOrder must be an integer",
+      );
+    }
+
+    payload.sortOrder = sortOrder;
+  }
+
+  if (payload.status !== undefined && payload.status !== "") {
+    if (payload.status === "true") {
+      payload.status = true;
+    } else if (payload.status === "false") {
+      payload.status = false;
+    } else if (
+      payload.status !== true &&
+      payload.status !== false
+    ) {
+      throw new AppError(
+        httpStatus.BAD_REQUEST,
+        "status must be a boolean",
+      );
+    }
+  }
+
+  const result = await categoryService.createCategory(payload);
   sendCategoryResponse(
     res,
     httpStatus.CREATED,
@@ -51,9 +83,40 @@ const getCategoryById = catchAsync(async (req: Request, res: Response) => {
 });
 
 const updateCategory = catchAsync(async (req: Request, res: Response) => {
+  const payload = { ...req.body };
+
+  if (payload.sortOrder !== undefined && payload.sortOrder !== "") {
+    const sortOrder = Number(payload.sortOrder);
+
+    if (!Number.isInteger(sortOrder)) {
+      throw new AppError(
+        httpStatus.BAD_REQUEST,
+        "sortOrder must be an integer",
+      );
+    }
+
+    payload.sortOrder = sortOrder;
+  }
+
+  if (payload.status !== undefined && payload.status !== "") {
+    if (payload.status === "true") {
+      payload.status = true;
+    } else if (payload.status === "false") {
+      payload.status = false;
+    } else if (
+      payload.status !== true &&
+      payload.status !== false
+    ) {
+      throw new AppError(
+        httpStatus.BAD_REQUEST,
+        "status must be a boolean",
+      );
+    }
+  }
+
   const result = await categoryService.updateCategory(
     req.params.categoryId as string,
-    req.body,
+    payload,
   );
   sendCategoryResponse(
     res,

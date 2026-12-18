@@ -1,7 +1,3 @@
-
-
-
-
 import prisma from "../../config/prisma.js";
 import httpStatus from "http-status";
 // import AppError from "../../middleware/apperror.js";
@@ -10,7 +6,7 @@ import AppError from "../../middleware/apperror.js";
 
 type Product = {
   name: string;
-  category: string;
+  category?: string;
   slug?: string;
   flag?: string;
   price: number;
@@ -98,11 +94,15 @@ const createProduct = async (payload: Product) => {
 
   const [existingCategory, existingBrand, existingSubCategory] =
     await Promise.all([
-      categoryName
-        ? prisma.category.findFirst({
-            where: { name: categoryName.trim() },
+      categoryId
+        ? prisma.category.findUnique({
+            where: { id: categoryId },
           })
-        : null,
+        : categoryName
+          ? prisma.category.findFirst({
+              where: { name: categoryName.trim() },
+            })
+          : null,
 
       brandId
         ? prisma.brands.findUnique({
@@ -117,10 +117,12 @@ const createProduct = async (payload: Product) => {
         : null,
     ]);
 
-  if (categoryName && !existingCategory) {
+  if ((categoryId || categoryName) && !existingCategory) {
     throw new AppError(
       httpStatus.NOT_FOUND,
-      `Category "${categoryName}" not found`
+      categoryId
+        ? "Category not found"
+        : `Category "${categoryName}" not found`,
     );
   }
 
@@ -210,6 +212,7 @@ const updateProduct = async (
 ) => {
   const {
     category: categoryName,
+    categoryId,
     slug,
     images,
     ...productData
@@ -245,6 +248,20 @@ const updateProduct = async (
       connect: {
         id: existingCategory.id,
       },
+    };
+  }
+
+  if (categoryId) {
+    const existingCategory = await prisma.category.findUnique({
+      where: { id: categoryId },
+    });
+
+    if (!existingCategory) {
+      throw new AppError(httpStatus.NOT_FOUND, "Category not found");
+    }
+
+    updateData.category = {
+      connect: { id: existingCategory.id },
     };
   }
 

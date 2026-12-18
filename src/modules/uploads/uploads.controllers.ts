@@ -1,4 +1,4 @@
-import type {Request, Response} from "express"
+import type {NextFunction, Request, Response} from "express"
 import catchAsync from "../../utils/catchAsync.js";
 import genareteRandom from '../../utils/genarateRandom.js';
 import httpStatus from 'http-status';
@@ -68,6 +68,27 @@ req.body.videos = videoUrls;
   });
 });
 
+const uploadCategoryImage = catchAsync(
+  async (req: Request, _res: Response, next: NextFunction) => {
+    const files = req.files as
+      | Record<string, Express.Multer.File[]>
+      | undefined;
+    const file =
+      files?.image?.[0] ?? files?.file?.[0] ?? files?.images?.[0];
+
+    if (file) {
+      const filename = genareteRandom(6);
+      const { url } = await uploadToCloudinary(
+        file,
+        `categories/${filename}`,
+      );
+      req.body.image = url;
+    }
+
+    next();
+  },
+);
+
 const uploadProductImages = catchAsync(
   async (req: Request, res: Response) => {
     const files = req.files as Express.Multer.File[] | undefined;
@@ -106,5 +127,6 @@ const uploadProductImages = catchAsync(
 export const uploadController = {
   uploadSingle,
   uploadMultiple,
+  uploadCategoryImage,
   uploadProductImages,
 };

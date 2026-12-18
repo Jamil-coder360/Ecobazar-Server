@@ -14,20 +14,53 @@ type CategoryPayload = {
 
 type CategoryUpdate = Partial<CategoryPayload>;
 
+// const createCategory = async (payload: CategoryPayload) => {
+//   return prisma.category.create({
+//     data: {
+//       ...payload,
+//       slug: payload.slug?.trim() || generateSlug(payload.name),
+//     },
+//   });
+// };
+
 const createCategory = async (payload: CategoryPayload) => {
+  const slug =
+    payload.slug?.trim() || generateSlug(payload.name);
+
   return prisma.category.create({
     data: {
-      ...payload,
-      slug: payload.slug?.trim() || generateSlug(payload.name),
+      name: payload.name,
+      description: payload.description,
+      image: payload.image || null,
+      slug,
+      sortOrder: payload.sortOrder ?? 0,
+      status: payload.status ?? true,
     },
   });
 };
 
 const getAllCategories = async () => {
-  return prisma.category.findMany({
+  const totalCount = await prisma.category.count();
+
+  const activeCount = await prisma.category.count({
     where: { isDeleted: false },
-    orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
   });
+
+  const categories = await prisma.category.findMany({
+    where: { isDeleted: false },
+    orderBy: [
+      { sortOrder: "asc" },
+      { createdAt: "desc" },
+    ],
+  });
+
+  console.log({
+    totalCount,
+    activeCount,
+    fetchedCount: categories.length,
+  });
+
+  return categories;
 };
 
 const getCategoryById = async (id: string) => {
