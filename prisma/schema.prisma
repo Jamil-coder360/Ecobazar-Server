@@ -248,10 +248,11 @@ model Products {
   
   description String?
   price       Float
+  originalPrice Float?
 
 
   stock       Int
-  sale       Int @default(0)
+  sale       Boolean @default(false)
   categoryId  String?   @db.ObjectId
   subCategoryId  String?   @db.ObjectId
   brandId     String?   @db.ObjectId
@@ -531,7 +532,7 @@ enum status {
 enum Role {
   admin
   sub_admin
-  supper_admin
+  super_admin
   user
 }
 

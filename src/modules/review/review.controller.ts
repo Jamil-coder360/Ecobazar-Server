@@ -21,6 +21,34 @@ const sendReviewResponse = (
 };
 
 const createReview = catchAsync(async (req: Request, res: Response) => {
+  const { userId, productId, orderId, rating } = req.body;
+
+  if (
+    typeof userId !== "string" ||
+    !userId.trim() ||
+    typeof productId !== "string" ||
+    !productId.trim() ||
+    typeof orderId !== "string" ||
+    !orderId.trim()
+  ) {
+    throw new AppError(
+      httpStatus.BAD_REQUEST,
+      "userId, productId and orderId are required",
+    );
+  }
+
+  if (
+    typeof rating !== "number" ||
+    !Number.isFinite(rating) ||
+    rating < 1 ||
+    rating > 5
+  ) {
+    throw new AppError(
+      httpStatus.BAD_REQUEST,
+      "rating must be a number between 1 and 5",
+    );
+  }
+
   const result = await reviewService.createReview(req.body);
   sendReviewResponse(
     res,

@@ -4,6 +4,95 @@ import catchAsync from "../../utils/catchAsync.js";
 import sendResponse from "../../utils/sendResponse.js";
 import AppError from "../../middleware/apperror.js";
 import { productService } from "./product.service.js";
+import genareteRandom from "../../utils/genarateRandom.js";
+import { uploadToCloudinary } from "../../utils/uploadToCloudinary.js";
+
+const parseNumber = (value: unknown, fieldName: string) => {
+  if (value === undefined || value === null || value === "") {
+    return undefined;
+  }
+
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    throw new AppError(httpStatus.BAD_REQUEST, `${fieldName} must be a number`);
+  }
+
+  return parsed;
+};
+
+const parseBoolean = (value: unknown, fieldName: string) => {
+  if (value === undefined || value === null || value === "") {
+    return undefined;
+  }
+
+  if (value === true || value === "true") {
+    return true;
+  }
+
+  if (value === false || value === "false") {
+    return false;
+  }
+
+  throw new AppError(httpStatus.BAD_REQUEST, `${fieldName} must be a boolean`);
+};
+
+const normalizeProductPayload = async (
+  req: Request,
+  productId?: string,
+) => {
+  const payload = { ...req.body };
+  const files = req.files as Express.Multer.File[] | undefined;
+
+  const price = parseNumber(payload.price, "price");
+  const originalPrice = parseNumber(payload.originalPrice, "originalPrice");
+  const stock = parseNumber(payload.stock, "stock");
+  const sale = parseBoolean(payload.sale, "sale");
+  const isHighlighted = parseBoolean(
+    payload.isHighlighted,
+    "isHighlighted",
+  );
+
+  if (price !== undefined) payload.price = price;
+  if (originalPrice !== undefined) payload.originalPrice = originalPrice;
+  if (stock !== undefined) payload.stock = stock;
+  if (sale !== undefined) payload.sale = sale;
+  if (isHighlighted !== undefined) payload.isHighlighted = isHighlighted;
+
+  if (files?.length) {
+    payload.images = await Promise.all(
+      files.map(async (file) => {
+        const filename = genareteRandom(6);
+        const folder = productId
+          ? `products/${productId}`
+          : "products/new";
+        const { url } = await uploadToCloudinary(
+          file,
+          `${folder}/${filename}`,
+        );
+        return url;
+      }),
+    );
+  } else if (payload.images !== undefined) {
+    const imageUrls =
+      typeof payload.images === "string"
+        ? [payload.images]
+        : (payload.images as unknown[]);
+
+    if (
+      !Array.isArray(imageUrls) ||
+      imageUrls.some((image) => typeof image !== "string")
+    ) {
+      throw new AppError(
+        httpStatus.BAD_REQUEST,
+        "images must be an array of URLs",
+      );
+    }
+
+    payload.images = imageUrls;
+  }
+
+  return payload;
+};
 
 const sendProductResponse = (
   res: Response,
@@ -20,7 +109,8 @@ const sendProductResponse = (
 };
 
 const createProduct = catchAsync(async (req: Request, res: Response) => {
-  const result = await productService.createProduct(req.body);
+  const payload = await normalizeProductPayload(req);
+  const result = await productService.createProduct(payload);
 
   sendProductResponse(
     res,
@@ -55,9 +145,11 @@ const getProductById = catchAsync(async (req: Request, res: Response) => {
 });
 
 const updateProduct = catchAsync(async (req: Request, res: Response) => {
+  const productId = req.params.productId as string;
+  const payload = await normalizeProductPayload(req, productId);
   const result = await productService.updateProduct(
-    req.params.productId as string,
-    req.body,
+    productId,
+    payload,
   );
 
   sendProductResponse(

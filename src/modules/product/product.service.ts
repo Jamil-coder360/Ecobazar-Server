@@ -4,21 +4,25 @@
 
 import prisma from "../../config/prisma.js";
 import httpStatus from "http-status";
-import AppError from "../../middleware/apperror.js";
+// import AppError from "../../middleware/apperror.js";
 import { generateSlug } from "./product.utils.js";
+import AppError from "../../middleware/apperror.js";
 
 type Product = {
   name: string;
+  category: string;
   slug?: string;
   flag?: string;
   price: number;
+  originalPrice?: number;
   description?: string;
   stock: number;
-  sale?: number;
+  sale?: boolean;
   categoryId?: string;
   subCategoryId?: string;
   brandId?: string;
   isHighlighted?: boolean;
+  images?: string[];
 };
 
 type ProductUpdate = Partial<Omit<Product, "name">> & {
@@ -34,46 +38,232 @@ type VariantPayload = {
   }>;
 };
 
+const approvedRatingInclude = {
+  where: {
+    isDeleted: false,
+    status: "approved",
+  },
+  select: {
+    rating: true,
+  },
+} as const;
+
+type ProductWithRatings = {
+  reviews: Array<{ rating: number }>;
+};
+
+const addRatingSummary = <T extends ProductWithRatings>(product: T) => {
+  const { reviews, ...productData } = product;
+  const reviewCount = reviews.length;
+  const averageRating = reviewCount
+    ? Math.round(
+        (reviews.reduce((sum, review) => sum + review.rating, 0) /
+          reviewCount) *
+          10,
+      ) / 10
+    : 0;
+
+  return {
+    ...productData,
+    averageRating,
+    reviewCount,
+  };
+};
+
+// const createProduct = async (payload: Product) => {
+//   const slug = payload.slug?.trim() || generateSlug(payload.name);
+
+//   return prisma.products.create({
+//     data: {
+//       ...payload,
+//       slug,
+//     },
+//   });
+// };
+
+
 const createProduct = async (payload: Product) => {
-  const slug = payload.slug?.trim() || generateSlug(payload.name);
+  const {
+    category: categoryName,
+    categoryId,
+    brandId,
+    subCategoryId,
+    slug: payloadSlug,
+    images,
+    ...productData
+  } = payload;
+
+  const slug =
+    payloadSlug?.trim() || generateSlug(productData.name);
+
+  const [existingCategory, existingBrand, existingSubCategory] =
+    await Promise.all([
+      categoryName
+        ? prisma.category.findFirst({
+            where: { name: categoryName.trim() },
+          })
+        : null,
+
+      brandId
+        ? prisma.brands.findUnique({
+            where: { id: brandId },
+          })
+        : null,
+
+      subCategoryId
+        ? prisma.subCategory.findUnique({
+            where: { id: subCategoryId },
+          })
+        : null,
+    ]);
+
+  if (categoryName && !existingCategory) {
+    throw new AppError(
+      httpStatus.NOT_FOUND,
+      `Category "${categoryName}" not found`
+    );
+  }
+
+  if (brandId && !existingBrand) {
+    throw new AppError(
+      httpStatus.NOT_FOUND,
+      "Brand not found"
+    );
+  }
+
+  if (subCategoryId && !existingSubCategory) {
+    throw new AppError(
+      httpStatus.NOT_FOUND,
+      "Subcategory not found"
+    );
+  }
 
   return prisma.products.create({
     data: {
-      ...payload,
+      ...productData,
       slug,
+
+      ...(existingCategory && {
+        category: {
+          connect: { id: existingCategory.id },
+        },
+      }),
+
+      ...(existingBrand && {
+        brand: {
+          connect: { id: existingBrand.id },
+        },
+      }),
+
+      ...(existingSubCategory && {
+        subCategory: {
+          connect: { id: existingSubCategory.id },
+        },
+      }),
+
+      ...(images && {
+        images: {
+          create: images.map((url) => ({ url })),
+        },
+      }),
+    },
+    include: {
+      category: true,
+      brand: true,
+      subCategory: true,
+      images: true,
     },
   });
 };
- 
 const getAllProducts = async () => {
-  return prisma.products.findMany({
+  const products = await prisma.products.findMany({
     where: { isDeleted: false },
     orderBy: { createdAt: "desc" },
+    include: {
+      images: true,
+      reviews: approvedRatingInclude,
+    },
   });
+
+  return products.map(addRatingSummary);
 };
 
 const getProductById = async (id: string) => {
   const product = await prisma.products.findFirst({
     where: { id, isDeleted: false },
+    include: {
+      images: true,
+      reviews: approvedRatingInclude,
+    },
   });
 
   if (!product) {
     throw new AppError(httpStatus.NOT_FOUND, "Product not found");
   }
 
-  return product;
+  return addRatingSummary(product);
 };
 
-const updateProduct = async (id: string, payload: ProductUpdate) => {
-  const slug =
-    payload.slug?.trim() ||
-    (payload.name ? generateSlug(payload.name) : undefined);
+const updateProduct = async (
+  productId: string,
+  payload: ProductUpdate
+) => {
+  const {
+    category: categoryName,
+    slug,
+    images,
+    ...productData
+  } = payload;
+
+  const updateData: any = {
+    ...productData,
+  };
+
+  // Update slug if name or slug is provided
+  if (slug || productData.name) {
+    updateData.slug =
+      slug?.trim() ||
+      generateSlug(productData.name!);
+  }
+
+  // Find category by name
+  if (categoryName) {
+    const existingCategory = await prisma.category.findFirst({
+      where: {
+        name: categoryName.trim(),
+      },
+    });
+
+    if (!existingCategory) {
+      throw new AppError(
+        httpStatus.NOT_FOUND,
+        `Category "${categoryName}" not found`
+      );
+    }
+
+    updateData.category = {
+      connect: {
+        id: existingCategory.id,
+      },
+    };
+  }
+
+  if (images) {
+    updateData.images = {
+      deleteMany: {},
+      create: images.map((url) => ({ url })),
+    };
+  }
 
   return prisma.products.update({
-    where: { id },
-    data: {
-      ...payload,
-      ...(slug ? { slug } : {}),
+    where: {
+      id: productId,
+    },
+    data: updateData,
+    include: {
+      category: true,
+      images: true,
+      brand: true,
     },
   });
 };
@@ -109,34 +299,47 @@ const updateProductPrice = async (id: string, price: number) => {
 const getProductBySlug = async (slug: string) => {
   const product = await prisma.products.findFirst({
     where: { slug, isDeleted: false },
+    include: {
+      images: true,
+      reviews: approvedRatingInclude,
+    },
   });
 
   if (!product) {
     throw new AppError(httpStatus.NOT_FOUND, "Product not found");
   }
 
-  return product;
+  return addRatingSummary(product);
 };
 
 const getFeaturedProducts = async () => {
-  return prisma.products.findMany({
+  const products = await prisma.products.findMany({
     where: { isHighlighted: true, isDeleted: false, status: true },
     orderBy: { createdAt: "desc" },
+    include: { images: true, reviews: approvedRatingInclude },
   });
+
+  return products.map(addRatingSummary);
 };
 
 const getBestSellingProducts = async () => {
-  return prisma.products.findMany({
+  const products = await prisma.products.findMany({
     where: { isDeleted: false, status: true },
     orderBy: { sale: "desc" },
+    include: { images: true, reviews: approvedRatingInclude },
   });
+
+  return products.map(addRatingSummary);
 };
 
 const getNewArrivals = async () => {
-  return prisma.products.findMany({
+  const products = await prisma.products.findMany({
     where: { isDeleted: false, status: true },
     orderBy: { createdAt: "desc" },
+    include: { images: true, reviews: approvedRatingInclude },
   });
+
+  return products.map(addRatingSummary);
 };
 
 const getRelatedProducts = async (id: string) => {
@@ -152,7 +355,7 @@ const getRelatedProducts = async (id: string) => {
     return [];
   }
 
-  return prisma.products.findMany({
+  const products = await prisma.products.findMany({
     where: {
       id: { not: id },
       categoryId: product.categoryId,
@@ -160,11 +363,14 @@ const getRelatedProducts = async (id: string) => {
       status: true,
     },
     orderBy: { createdAt: "desc" },
+    include: { images: true, reviews: approvedRatingInclude },
   });
+
+  return products.map(addRatingSummary);
 };
 
 const searchProducts = async (searchTerm: string) => {
-  return prisma.products.findMany({
+  const products = await prisma.products.findMany({
     where: {
       isDeleted: false,
       status: true,
@@ -174,18 +380,24 @@ const searchProducts = async (searchTerm: string) => {
       ],
     },
     orderBy: { createdAt: "desc" },
+    include: { images: true, reviews: approvedRatingInclude },
   });
+
+  return products.map(addRatingSummary);
 };
 
 const getLowStockProducts = async (threshold: number) => {
-  return prisma.products.findMany({
+  const products = await prisma.products.findMany({
     where: {
       isDeleted: false,
       status: true,
       stock: { lte: threshold },
     },
     orderBy: { stock: "asc" },
+    include: { images: true, reviews: approvedRatingInclude },
   });
+
+  return products.map(addRatingSummary);
 };
 
 const createProductImages = async (productId: string, urls: string[]) => {

@@ -6,7 +6,7 @@ import { uploadController } from "../uploads/uploads.controllers.js";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage() });
 
-router.post("/", productController.createProduct);
+router.post("/", upload.array("images", 5), productController.createProduct);
 router.post("/:productId/variants", productController.createVariant);
 router.post(
   "/:productId/images",
@@ -34,7 +34,11 @@ router.patch(
   "/:productId/variants/:variantId",
   productController.updateVariant,
 );
-router.patch("/:productId", productController.updateProduct);
+router.patch(
+  "/:productId",
+  upload.array("images", 5),
+  productController.updateProduct,
+);
 router.delete(
   "/:productId/variants/:variantId",
   productController.deleteVariant,
