@@ -1,7 +1,7 @@
 import httpStatus from "http-status";
 import moment from "moment";
-import path from "path";
 import fs from "fs";
+import { fileURLToPath } from "url";
 import { sendMail } from "../../utils/mailsender.js";
 import jwt, { type JwtPayload } from "jsonwebtoken";
 import AppError from "../../middleware/apperror.js";
@@ -60,9 +60,8 @@ const resendOtp = async (payload: { email: string }) => {
       expiresIn: "3m",
     });
 
-    const otpEmailPath = path.join(
-      __dirname,
-      "../../../public/view/verification.html",
+    const otpEmailPath = fileURLToPath(
+      new URL("../../../public/view/verification.html", import.meta.url),
     );
 
     await sendMail(
@@ -92,8 +91,8 @@ const verifyOtp = async (token: string, otp: number) => {
     decodedData = jwt.verify(token, config.jwt_secret as string) as JwtPayload;
   } catch (error: any) {
     throw new AppError(
-      httpStatus?.INTERNAL_SERVER_ERROR,
-      error?.message || "server internal error",
+      httpStatus.UNAUTHORIZED,
+      error?.message || "Invalid or expired OTP token",
     );
   }
 

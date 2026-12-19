@@ -61,6 +61,7 @@ model User {
   couponUsage CouponUsage[]
   carts Cart[]
   notification Notification[]
+  reports Report[]
 }
 
 model DeviceHistory {
@@ -493,6 +494,18 @@ model Notification {
    orders    Orders?     @relation(fields: [referenceId], references: [id])
 }
 
+model Report {
+  id          String       @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String       @db.ObjectId
+  subject     String
+  description String
+  status      ReportStatus @default(pending)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+}
+
 
 model Carousel {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
@@ -569,5 +582,12 @@ enum CouponType {
 enum ReviewStatus {
   pending
   approved
+  rejected
+}
+
+enum ReportStatus {
+  pending
+  in_review
+  resolved
   rejected
 }

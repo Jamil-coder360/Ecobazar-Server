@@ -26,10 +26,16 @@ const auth = (...userRoles: string[]) => {
       throw new AppError(httpStatus.UNAUTHORIZED, 'unauthorized');
     }
 
-    const { role, userId } = decode;
+    const { role, id, userId } = decode;
+    const authenticatedUserId = userId ?? id;
+
+    if (!authenticatedUserId || typeof authenticatedUserId !== "string") {
+      throw new AppError(httpStatus.UNAUTHORIZED, "unauthorized");
+    }
+
     const isUserExist = await prisma.user.findFirst({
       where: {
-        id: userId,
+        id: authenticatedUserId,
         isDeleted: false,
       },
       include: {
@@ -57,7 +63,10 @@ const auth = (...userRoles: string[]) => {
         'your account is not verified',
       );
     }
-    req.user = decode;
+    req.user = {
+      ...decode,
+      userId: authenticatedUserId,
+    };
     next();
   });
 };
