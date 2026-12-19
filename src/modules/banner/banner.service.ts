@@ -1,24 +1,33 @@
 import httpStatus from "http-status";
+import type { BannerPlacement, BannerType } from "@prisma/client";
 import prisma from "../../config/prisma.js";
 import AppError from "../../middleware/apperror.js";
 
 type BannerPayload = {
   image: string;
-  mobileImg: string;
+  mobileImg?: string | null;
   title?: string;
   subtitle?: string;
+  description?: string;
   badge?: string;
   buttonText?: string;
+  link?: string;
   productSlug?: string;
-  dir?: string;
+  placement?: BannerPlacement;
+  type?: BannerType;
+  discountText?: string;
   index?: number;
   status?: boolean;
+  startAt?: Date;
+  endAt?: Date;
 };
 
 type BannerUpdate = Partial<BannerPayload>;
 
 const ensureBanner = async (id: string) => {
-  const banner = await prisma.banner.findUnique({ where: { id } });
+  const banner = await prisma.banner.findFirst({
+    where: { id, isDeleted: false },
+  });
 
   if (!banner) {
     throw new AppError(httpStatus.NOT_FOUND, "Banner not found");
@@ -32,13 +41,13 @@ const createBanner = async (payload: BannerPayload) =>
 
 const getAllBanners = async () =>
   prisma.banner.findMany({
-    where: { status: true },
+    where: { isDeleted: false },
     orderBy: [{ index: "asc" }, { createdAt: "desc" }],
   });
 
 const getBannerById = async (id: string) => {
   const banner = await prisma.banner.findFirst({
-    where: { id, status: true },
+    where: { id, isDeleted: false },
   });
 
   if (!banner) {
@@ -48,20 +57,43 @@ const getBannerById = async (id: string) => {
   return banner;
 };
 
+const getBannersByPlacement = async (placement: BannerPlacement) =>
+  prisma.banner.findMany({
+    where: {
+      placement,
+      status: true,
+      isDeleted: false,
+    },
+    orderBy: [{ index: "asc" }, { createdAt: "desc" }],
+  });
+
 const updateBanner = async (id: string, payload: BannerUpdate) => {
   await ensureBanner(id);
   return prisma.banner.update({ where: { id }, data: payload });
 };
 
+const updateBannerStatus = async (id: string, status: boolean) => {
+  await ensureBanner(id);
+  return prisma.banner.update({
+    where: { id },
+    data: { status },
+  });
+};
+
 const deleteBanner = async (id: string) => {
   await ensureBanner(id);
-  return prisma.banner.delete({ where: { id } });
+  return prisma.banner.update({
+    where: { id },
+    data: { isDeleted: true, status: false },
+  });
 };
 
 export default {
   createBanner,
   getAllBanners,
   getBannerById,
+  getBannersByPlacement,
   updateBanner,
+  updateBannerStatus,
   deleteBanner,
 };

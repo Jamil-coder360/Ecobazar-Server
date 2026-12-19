@@ -521,19 +521,58 @@ model Carousel {
 }
 
 model Banner {
-  id              String   @id @default(auto()) @map("_id") @db.ObjectId
-  image           String
-  mobileImg       String
-  title           String?
-  subtitle        String?
-  badge           String?
-  buttonText      String?
-  productSlug     String?
-  dir             String?
-  index           Int      @default(0) 
-  status          Boolean  @default(true) 
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+
+  title       String?
+  subtitle    String?
+  description String?
+
+  image       String
+  mobileImg   String?
+
+  badge       String?
+  buttonText  String?
+  link        String?
+  productSlug String?
+
+  placement   BannerPlacement @default(home_hero)
+  type        BannerType      @default(promotional)
+
+  discountText String?
+
+  index       Int      @default(0)
+  status      Boolean  @default(true)
+  isDeleted   Boolean  @default(false)
+
+  startAt     DateTime?
+  endAt       DateTime?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([placement, status, isDeleted])
+}
+
+enum BannerPlacement {
+  home_hero
+  home_top
+  home_middle
+  home_bottom
+  shop_top
+  category_top
+  product_top
+  product_sidebar
+  flash_sale
+  footer
+}
+
+enum BannerType {
+  promotional
+  discount
+  seasonal
+  product
+  category
+  informational
 }
 
 // Enums 
