@@ -2,26 +2,26 @@ import httpStatus from "http-status";
 import type { BannerPlacement, BannerType } from "@prisma/client";
 import prisma from "../../config/prisma.js";
 import AppError from "../../middleware/apperror.js";
-
 type BannerPayload = {
   image: string;
   mobileImg?: string | null;
-  title?: string;
-  subtitle?: string;
-  description?: string;
-  badge?: string;
-  buttonText?: string;
-  link?: string;
-  productSlug?: string;
-  placement?: BannerPlacement;
-  type?: BannerType;
-  discountText?: string;
+  title?: string | null;
+  subtitle?: string | null;
+  description?: string | null;
+  badge?: string | null;
+  buttonText?: string | null;
+  link?: string | null;
+  productSlug?: string | null;
+  placement?: BannerPlacement ;
+  type?: BannerType ;
+  discountText?: string | null;
   index?: number;
   status?: boolean;
-  startAt?: Date;
-  endAt?: Date;
+  startAt?: Date | null;
+  endAt?: Date | null;
 };
 
+// type BannerUpdate = Partial<BannerPayload>;
 type BannerUpdate = Partial<BannerPayload>;
 
 const ensureBanner = async (id: string) => {

@@ -120,8 +120,14 @@ const createProduct = catchAsync(async (req: Request, res: Response) => {
   );
 });
 
-const getAllProducts = catchAsync(async (_req: Request, res: Response) => {
-  const result = await productService.getAllProducts();
+
+const getAllProducts = catchAsync(async (req: Request, res: Response) => {
+  const categoryId =
+    typeof req.query.category === "string"
+      ? req.query.category
+      : undefined;
+
+  const result = await productService.getAllProducts(categoryId);
 
   sendProductResponse(
     res,
@@ -130,6 +136,7 @@ const getAllProducts = catchAsync(async (_req: Request, res: Response) => {
     result,
   );
 });
+
 
 const getProductById = catchAsync(async (req: Request, res: Response) => {
   const result = await productService.getProductById(

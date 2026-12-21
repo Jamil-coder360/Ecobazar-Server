@@ -12,12 +12,17 @@ const BANNER_PLACEMENTS = [
   "home_top",
   "home_middle",
   "home_bottom",
+  "home_feature",
+  "home_banner",
+  "home_discount",
+  "home_follow",
   "shop_top",
   "category_top",
   "product_top",
   "product_sidebar",
   "flash_sale",
   "footer",
+  "page_heading",
 ] as const;
 
 const BANNER_TYPES = [
@@ -69,10 +74,7 @@ const parseBoolean = (value: unknown, fieldName: string) => {
   if (value === true || value === "true") return true;
   if (value === false || value === "false") return false;
 
-  throw new AppError(
-    httpStatus.BAD_REQUEST,
-    `${fieldName} must be a boolean`,
-  );
+  throw new AppError(httpStatus.BAD_REQUEST, `${fieldName} must be a boolean`);
 };
 
 const parseEnum = <T extends string>(
@@ -84,16 +86,12 @@ const parseEnum = <T extends string>(
     return undefined;
   }
 
-  const normalized =
-    typeof value === "string" ? value.toLowerCase() : value;
+  const normalized = typeof value === "string" ? value.toLowerCase() : value;
   if (
     typeof normalized !== "string" ||
     !allowedValues.includes(normalized as T)
   ) {
-    throw new AppError(
-      httpStatus.BAD_REQUEST,
-      `${fieldName} is invalid`,
-    );
+    throw new AppError(httpStatus.BAD_REQUEST, `${fieldName} is invalid`);
   }
 
   return normalized as T;
@@ -101,9 +99,7 @@ const parseEnum = <T extends string>(
 
 const normalizePayload = async (req: Request, bannerId?: string) => {
   const body = { ...req.body };
-  const files = req.files as
-    | Record<string, Express.Multer.File[]>
-    | undefined;
+  const files = req.files as Record<string, Express.Multer.File[]> | undefined;
   const payload: Record<string, unknown> = {};
 
   const assign = (key: string, value: unknown) => {
@@ -112,16 +108,9 @@ const normalizePayload = async (req: Request, bannerId?: string) => {
 
   const index = parseNumber(body.index ?? body.sortOrder, "index");
   const status = parseBoolean(body.status, "status");
-  const placement = parseEnum(
-    body.placement,
-    "placement",
-    BANNER_PLACEMENTS,
-  );
+  const placement = parseEnum(body.placement, "placement", BANNER_PLACEMENTS);
   const type = parseEnum(body.type, "type", BANNER_TYPES);
-  const startAt = parseDate(
-    body.startAt ?? body.startDate,
-    "startAt",
-  );
+  const startAt = parseDate(body.startAt ?? body.startDate, "startAt");
   const endAt = parseDate(body.endAt ?? body.endDate, "endAt");
   const removeDesktopImage = parseBoolean(
     body.removeDesktopImage,
@@ -160,10 +149,7 @@ const normalizePayload = async (req: Request, bannerId?: string) => {
   } else if (body.desktopImage !== undefined || body.image !== undefined) {
     const desktopImage = body.desktopImage ?? body.image;
     if (typeof desktopImage !== "string") {
-      throw new AppError(
-        httpStatus.BAD_REQUEST,
-        "desktopImage must be a URL",
-      );
+      throw new AppError(httpStatus.BAD_REQUEST, "desktopImage must be a URL");
     }
     payload.image = desktopImage;
   }
@@ -174,16 +160,10 @@ const normalizePayload = async (req: Request, bannerId?: string) => {
       `${folder}/${genareteRandom(6)}`,
     );
     payload.mobileImg = url;
-  } else if (
-    body.mobileImage !== undefined ||
-    body.mobileImg !== undefined
-  ) {
+  } else if (body.mobileImage !== undefined || body.mobileImg !== undefined) {
     const mobileImage = body.mobileImage ?? body.mobileImg;
     if (mobileImage !== null && typeof mobileImage !== "string") {
-      throw new AppError(
-        httpStatus.BAD_REQUEST,
-        "mobileImage must be a URL",
-      );
+      throw new AppError(httpStatus.BAD_REQUEST, "mobileImage must be a URL");
     }
     payload.mobileImg = mobileImage;
   }
@@ -246,12 +226,7 @@ const getBannerById = catchAsync(async (req: Request, res: Response) => {
   const result = await bannerService.getBannerById(
     req.params.bannerId as string,
   );
-  sendBannerResponse(
-    res,
-    httpStatus.OK,
-    "Banner fetched successfully",
-    result,
-  );
+  sendBannerResponse(res, httpStatus.OK, "Banner fetched successfully", result);
 });
 
 const getBannersByPlacement = catchAsync(
@@ -278,48 +253,33 @@ const getBannersByPlacement = catchAsync(
 const updateBanner = catchAsync(async (req: Request, res: Response) => {
   const bannerId = req.params.bannerId as string;
   const payload = await normalizePayload(req, bannerId);
-  const result = await bannerService.updateBanner(
-    bannerId,
-    payload,
+  const result = await bannerService.updateBanner(bannerId, payload);
+  sendBannerResponse(res, httpStatus.OK, "Banner updated successfully", result);
+});
+
+const updateBannerStatus = catchAsync(async (req: Request, res: Response) => {
+  const status = parseBoolean(req.body.status, "status");
+  if (status === undefined) {
+    throw new AppError(httpStatus.BAD_REQUEST, "status is required");
+  }
+
+  const result = await bannerService.updateBannerStatus(
+    req.params.bannerId as string,
+    status,
   );
   sendBannerResponse(
     res,
     httpStatus.OK,
-    "Banner updated successfully",
+    "Banner status updated successfully",
     result,
   );
 });
-
-const updateBannerStatus = catchAsync(
-  async (req: Request, res: Response) => {
-    const status = parseBoolean(req.body.status, "status");
-    if (status === undefined) {
-      throw new AppError(httpStatus.BAD_REQUEST, "status is required");
-    }
-
-    const result = await bannerService.updateBannerStatus(
-      req.params.bannerId as string,
-      status,
-    );
-    sendBannerResponse(
-      res,
-      httpStatus.OK,
-      "Banner status updated successfully",
-      result,
-    );
-  },
-);
 
 const deleteBanner = catchAsync(async (req: Request, res: Response) => {
   const result = await bannerService.deleteBanner(
     req.params.bannerId as string,
   );
-  sendBannerResponse(
-    res,
-    httpStatus.OK,
-    "Banner deleted successfully",
-    result,
-  );
+  sendBannerResponse(res, httpStatus.OK, "Banner deleted successfully", result);
 });
 
 export default {

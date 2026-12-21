@@ -1,67 +1,66 @@
 generator client {
   provider = "prisma-client-js"
 }
+
 datasource db {
   provider = "mongodb"
   url      = env("DATABASE_URL")
 }
 
 model Cart {
-  id        String @id @default(auto()) @map("_id") @db.ObjectId
-  userId    String @db.ObjectId @unique
-  couponId  String? @db.ObjectId
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @unique @db.ObjectId
+  couponId  String?  @db.ObjectId
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id])
-  coupon Coupons? @relation(fields: [couponId], references: [id])
-  items CartItem[]
+  user   User       @relation(fields: [userId], references: [id])
+  coupon Coupons?   @relation(fields: [couponId], references: [id])
+  items  CartItem[]
 }
 
 model CartItem {
-  id            String @id @default(auto()) @map("_id") @db.ObjectId
-  cartId        String @db.ObjectId
-  productId     String? @db.ObjectId
-  optionValueId String? @db.ObjectId
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  cartId        String   @db.ObjectId
+  productId     String?  @db.ObjectId
+  optionValueId String?  @db.ObjectId
   quantity      Int
   price         Float
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  cart Cart @relation(fields: [cartId], references: [id])
-  product Products? @relation(fields: [productId], references: [id])
+  cart        Cart                @relation(fields: [cartId], references: [id])
+  product     Products?           @relation(fields: [productId], references: [id])
   optionValue ProductOptionValue? @relation(fields: [optionValueId], references: [id])
 }
 
-
-
 model User {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  name        String
-  email       String   @unique
-  password    String
-  status      status?   @default(active)
-  role        Role?     @default(user)
-  profile     String?
-  phoneNumber String?
-  customerId String?
-  needToPasswordChange Boolean? @default(false)
-  expireAt    DateTime? @default(now())
-  isDeleted   Boolean?  @default(false)
-  createdAt   DateTime? @default(now())
-  updatedAt   DateTime? @updatedAt
+  id                   String    @id @default(auto()) @map("_id") @db.ObjectId
+  name                 String
+  email                String    @unique
+  password             String
+  status               status?   @default(active)
+  role                 Role?     @default(user)
+  profile              String?
+  phoneNumber          String?
+  customerId           String?
+  needToPasswordChange Boolean?  @default(false)
+  expireAt             DateTime? @default(now())
+  isDeleted            Boolean?  @default(false)
+  createdAt            DateTime? @default(now())
+  updatedAt            DateTime? @updatedAt
 
-  verification     Verification? 
-  deviceHistory    DeviceHistory[] 
-  address    Address[] 
-  wishlists  Wishlist[]
-  reviews  Reviews[]
-  orders Orders[]
-  payments Payments[]
-  couponUsage CouponUsage[]
-  carts Cart[]
-  notification Notification[]
-  reports Report[]
+  verification  Verification?
+  deviceHistory DeviceHistory[]
+  address       Address[]
+  wishlists     Wishlist[]
+  reviews       Reviews[]
+  orders        Orders[]
+  payments      Payments[]
+  couponUsage   CouponUsage[]
+  carts         Cart[]
+  notification  Notification[]
+  reports       Report[]
 }
 
 model DeviceHistory {
@@ -77,11 +76,11 @@ model DeviceHistory {
   user User @relation(fields: [userId], references: [id])
 }
 
-model Verification { 
-  userId    String   @map("_id") @db.ObjectId
+model Verification {
+  userId    String    @map("_id") @db.ObjectId
   otp       Int
   expiredAt DateTime?
-  status    Boolean  @default(false)
+  status    Boolean   @default(false)
 
   user User @relation(fields: [userId], references: [id])
 
@@ -89,277 +88,267 @@ model Verification {
 }
 
 model Address {
-  id         String   @id @default(auto()) @map("_id") @db.ObjectId
-  userId     String   @db.ObjectId
-  zoneId     String   @db.ObjectId
-  street     String
-  phoneNumber     String
-  city       String
-  state      String
-  country    String
-  postalCode String 
+  id          String      @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String      @db.ObjectId
+  zoneId      String      @db.ObjectId
+  street      String
+  phoneNumber String
+  city        String
+  state       String
+  country     String
+  postalCode  String
   addressType AddressType @default(home)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
 
-  user User? @relation(fields: [userId], references: [id])
-  zone DeliveryZone? @relation(fields: [zoneId], references: [id])
+  user   User?         @relation(fields: [userId], references: [id])
+  zone   DeliveryZone? @relation(fields: [zoneId], references: [id])
   orders Orders[]
 }
 
-
 model DeliveryZone {
-  id String @id @default(auto()) @map("_id") @db.ObjectId
-  zoneName String 
-  zoneCode String
+  id          String  @id @default(auto()) @map("_id") @db.ObjectId
+  zoneName    String
+  zoneCode    String
   deliveryFee Float
-  status Boolean @default(true)
-  country String
-  isDeleted Boolean @default(false)
+  status      Boolean @default(true)
+  country     String
+  isDeleted   Boolean @default(false)
 
   address Address[]
-  
 }
+
 //contents
 model Contents {
-  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  id                String @id @default(auto()) @map("_id") @db.ObjectId
   termsAndCondition String
-  privacyPolicy     String 
+  privacyPolicy     String
   refundPolicy      String
   shippingPolicy    String
   aboutUs           String
   location          String
   copyRight         String
-  footerText        String 
+  footerText        String
 
   // shop details
-  shopName String?
-  shopEmail String?
-  shopPhone String?
+  shopName    String?
+  shopEmail   String?
+  shopPhone   String?
   shopAddress String?
-  shopLogo String?
-  Country String?
+  shopLogo    String?
+  Country     String?
 
-  vat Float
+  vat     Float
   vatType CouponType @default(percentage)
 
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
- @@map("contents")
-} 
+  @@map("contents")
+}
 
 //media
 model SocialMedia {
-  id String @id @default(auto()) @map("_id") @db.ObjectId
+  id   String @id @default(auto()) @map("_id") @db.ObjectId
   link String
-  icon String 
+  icon String
 }
 
-
- 
 model Category {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  name        String   @unique
+  id          String  @id @default(auto()) @map("_id") @db.ObjectId
+  name        String  @unique
   description String?
   image       String?
-  slug        String   @unique
-  sortOrder   Int       @default(0)
+  slug        String  @unique
+  sortOrder   Int     @default(0)
   status      Boolean @default(true)
-  isDeleted   Boolean  @default(false)
+  isDeleted   Boolean @default(false)
 
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  products    Products[]
-  subCategories SubCategory[] 
+  products      Products[]
+  subCategories SubCategory[]
 }
 
 model SubCategory {
+  id          String  @id @default(auto()) @map("_id") @db.ObjectId
+  name        String  @unique
+  description String?
+  image       String?
+  categoryId  String  @db.ObjectId
+  isDeleted   Boolean @default(false)
+
+  parentId  String?       @db.ObjectId
+  parent    SubCategory?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  children  SubCategory[] @relation("CategoryHierarchy")
+  sortOrder Int           @default(0)
+  status    Boolean       @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  category Category   @relation(fields: [categoryId], references: [id])
+  products Products[]
+}
+
+model Brands {
   id          String   @id @default(auto()) @map("_id") @db.ObjectId
   name        String   @unique
   description String?
   image       String?
-  categoryId   String   @db.ObjectId  
   isDeleted   Boolean  @default(false)
- 
-  parentId    String?  @db.ObjectId
-  parent      SubCategory? @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  children    SubCategory[]  @relation("CategoryHierarchy")
   sortOrder   Int      @default(0)
   status      Boolean  @default(true)
-
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-
-  category Category @relation(fields: [categoryId], references: [id])
-  products    Products[]
-}
-
-
-model Brands {
-  id       String   @id @default(auto()) @map("_id") @db.ObjectId
-  name     String   @unique
-  description String?
-  image    String?
-  isDeleted   Boolean  @default(false)
-  sortOrder Int      @default(0)
-  status   Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
 
   products Products[]
 }
 
 //custom options for products section 
 model CustomOption {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  name        String   @unique        // Color, Size, Material
-  isActive    Boolean  @default(true)
-  isDeleted   Boolean  @default(false)
+  id        String  @id @default(auto()) @map("_id") @db.ObjectId
+  name      String  @unique // Color, Size, Material
+  isActive  Boolean @default(true)
+  isDeleted Boolean @default(false)
 
-  values      CustomOptionValue[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  values    CustomOptionValue[]
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
 
   ProductOption ProductOption[]
 }
 
 model CustomOptionValue {
-  id          String @id @default(auto()) @map("_id") @db.ObjectId
-  customOptionId String? @db.ObjectId
-  label       String        // Black, White, XL, XXL
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  isDeleted   Boolean  @default(false)
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  customOptionId String?  @db.ObjectId
+  label          String // Black, White, XL, XXL
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  isDeleted      Boolean  @default(false)
 
   customOption CustomOption? @relation(fields: [customOptionId], references: [id])
 
   optionValues ProductOptionValue[]
 }
 
-
 // product schema 
 model Products {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  name        String
-  slug        String @unique 
-  flag       String?
+  id   String  @id @default(auto()) @map("_id") @db.ObjectId
+  name String
+  slug String  @unique
+  flag String?
 
-  
-  description String?
-  price       Float
+  description   String?
+  price         Float
   originalPrice Float?
 
-
-  stock       Int
-  sale       Boolean @default(false)
-  categoryId  String?   @db.ObjectId
-  subCategoryId  String?   @db.ObjectId
-  brandId     String?   @db.ObjectId
+  stock         Int
+  sale          Boolean @default(false)
+  categoryId    String? @db.ObjectId
+  subCategoryId String? @db.ObjectId
+  brandId       String? @db.ObjectId
   isHighlighted Boolean @default(false)
-  isDeleted   Boolean  @default(false)
-  status      Boolean  @default(true)
-  
+  isDeleted     Boolean @default(false)
+  status        Boolean @default(true)
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  images      Images[]
-  category    Category? @relation(fields: [categoryId], references: [id]) 
-  subCategory SubCategory? @relation(fields:[subCategoryId], references: [id])
-  brand       Brands?   @relation(fields: [brandId], references: [id])
-  discounts   productDiscount[]
-  productOptions ProductOption[]
-  couponProducts CouponProduct[]
-  wishlists  Wishlist[]
-  reviews  Reviews[]
-  orderItems OrderItems[]
-  cartItems CartItem[]
-}
-
- model Images {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
-  productId String   @db.ObjectId
-  url       String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  images         Images[]
+  category       Category?         @relation(fields: [categoryId], references: [id])
+  subCategory    SubCategory?      @relation(fields: [subCategoryId], references: [id])
+  brand          Brands?           @relation(fields: [brandId], references: [id])
+  discounts      productDiscount[]
+  productOptions ProductOption[]
+  couponProducts CouponProduct[]
+  wishlists      Wishlist[]
+  reviews        Reviews[]
+  orderItems     OrderItems[]
+  cartItems      CartItem[]
+}
+
+model Images {
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  productId String    @db.ObjectId
+  url       String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
   product   Products? @relation(fields: [productId], references: [id])
- }
+}
 
+model ProductOption {
+  id             String  @id @default(auto()) @map("_id") @db.ObjectId
+  productId      String? @db.ObjectId
+  customOptionId String? @db.ObjectId // Ref -> Color / Size
 
- model ProductOption {
-  id          String @id @default(auto()) @map("_id") @db.ObjectId
-  productId   String? @db.ObjectId
-  customOptionId String? @db.ObjectId     // Ref -> Color / Size
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  isDeleted Boolean  @default(false)
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  isDeleted   Boolean  @default(false)
-
-  product       Products?      @relation(fields: [productId], references: [id])
+  product      Products?     @relation(fields: [productId], references: [id])
   customOption CustomOption? @relation(fields: [customOptionId], references: [id])
 
   optionValues ProductOptionValue[]
 }
 
 model ProductOptionValue {
-  id        String @id @default(auto()) @map("_id") @db.ObjectId
-  productOptionId String? @db.ObjectId
+  id                  String  @id @default(auto()) @map("_id") @db.ObjectId
+  productOptionId     String? @db.ObjectId
   customOptionValueId String? @db.ObjectId
-  isDeleted   Boolean  @default(false)
+  isDeleted           Boolean @default(false)
 
-  price     Float
-  quantity  Int
+  price    Float
+  quantity Int
 
   productOption     ProductOption?     @relation(fields: [productOptionId], references: [id])
   customOptionValue CustomOptionValue? @relation(fields: [customOptionValueId], references: [id])
-  orderItems OrderItems[]
-  cartItems CartItem[]
+  orderItems        OrderItems[]
+  cartItems         CartItem[]
 }
 
-
 model productDiscount {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  productId   String?   @db.ObjectId
-  discount    Float
-  startDate   DateTime
-  endDate     DateTime 
-  isTaxIncluded Boolean @default(false)
-  isDeleted   Boolean  @default(false)
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  productId     String?  @db.ObjectId
+  discount      Float
+  startDate     DateTime
+  endDate       DateTime
+  isTaxIncluded Boolean  @default(false)
+  isDeleted     Boolean  @default(false)
 
-  product     Products? @relation(fields: [productId], references: [id])
+  product Products? @relation(fields: [productId], references: [id])
 }
 
 //cups code 
 model Coupons {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  name        String
-  code        String   @unique  
-  type        CouponType @default(percentage)
-  discount    Float 
-  startDate  DateTime
-  endDate    DateTime
-  usePerCoupon   Int @default(10)
-  usePerUser     Int @default(1)
-  isActive     Boolean  @default(true) 
-  isDeleted   Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id           String     @id @default(auto()) @map("_id") @db.ObjectId
+  name         String
+  code         String     @unique
+  type         CouponType @default(percentage)
+  discount     Float
+  startDate    DateTime
+  endDate      DateTime
+  usePerCoupon Int        @default(10)
+  usePerUser   Int        @default(1)
+  isActive     Boolean    @default(true)
+  isDeleted    Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
 
   couponProducts CouponProduct[]
-  couponUsage CouponUsage[]
-  carts Cart[]
-  orders Orders[]
+  couponUsage    CouponUsage[]
+  carts          Cart[]
+  orders         Orders[]
 }
 
 model CouponUsage {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  id String @id @default(auto()) @map("_id") @db.ObjectId
 
-  couponId  String?   @db.ObjectId
-  userId    String?   @db.ObjectId
+  couponId String? @db.ObjectId
+  userId   String? @db.ObjectId
 
-  usedAt    DateTime @default(now())
+  usedAt DateTime @default(now())
 
   coupon Coupons? @relation(fields: [couponId], references: [id])
   user   User?    @relation(fields: [userId], references: [id])
@@ -367,88 +356,81 @@ model CouponUsage {
   // @@unique([couponId, userId])
 }
 
-
 model CouponProduct {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
-  couponId  String?   @db.ObjectId
-  productId String?   @db.ObjectId
+  id        String  @id @default(auto()) @map("_id") @db.ObjectId
+  couponId  String? @db.ObjectId
+  productId String? @db.ObjectId
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  isDeleted   Boolean  @default(false)
+  isDeleted Boolean  @default(false)
 
-  coupon   Coupons?  @relation(fields: [couponId], references: [id])
-  product  Products? @relation(fields: [productId], references: [id])
+  coupon  Coupons?  @relation(fields: [couponId], references: [id])
+  product Products? @relation(fields: [productId], references: [id])
 }
 
 model Orders {
-  id String @id @default(auto()) @map("_id") @db.ObjectId
-  orderNumber String @unique
-  status orderStatus @default(pending)
-  isPaid Boolean @default(false)
-  isReviewed Boolean @default(false)
-  tranId String? 
-  note String? 
-  totalPrice Float 
-  addressId String? @db.ObjectId
-  userId String? @db.ObjectId
-  couponId String? @db.ObjectId
-  
-   
-  
+  id          String      @id @default(auto()) @map("_id") @db.ObjectId
+  orderNumber String      @unique
+  status      orderStatus @default(pending)
+  isPaid      Boolean     @default(false)
+  isReviewed  Boolean     @default(false)
+  tranId      String?
+  note        String?
+  totalPrice  Float
+  addressId   String?     @db.ObjectId
+  userId      String?     @db.ObjectId
+  couponId    String?     @db.ObjectId
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  isDeleted   Boolean  @default(false)
+  isDeleted Boolean  @default(false)
 
-  shippingAddress Address? @relation(fields: [addressId], references: [id])
-  coupons    Coupons?     @relation(fields: [couponId], references: [id])
-  user User? @relation(fields: [userId], references: [id])
-  orderItems OrderItems[]
-  payments Payments? 
-  review Reviews? 
-  notification Notification[]
-  
+  shippingAddress Address?       @relation(fields: [addressId], references: [id])
+  coupons         Coupons?       @relation(fields: [couponId], references: [id])
+  user            User?          @relation(fields: [userId], references: [id])
+  orderItems      OrderItems[]
+  payments        Payments?
+  review          Reviews?
+  notification    Notification[]
 }
 
 model OrderItems {
-   id String @id @default(auto()) @map("_id") @db.ObjectId
-   productId String? @db.ObjectId
-   orderId String? @db.ObjectId
-   optionValueId String? @db.ObjectId
-   quantity Int 
-   price Float 
+  id            String  @id @default(auto()) @map("_id") @db.ObjectId
+  productId     String? @db.ObjectId
+  orderId       String? @db.ObjectId
+  optionValueId String? @db.ObjectId
+  quantity      Int
+  price         Float
 
-   product  Products? @relation(fields: [productId], references: [id])
-   order  Orders? @relation(fields: [orderId], references: [id])
-   optionValue ProductOptionValue? @relation(fields: [optionValueId], references: [id])
+  product     Products?           @relation(fields: [productId], references: [id])
+  order       Orders?             @relation(fields: [orderId], references: [id])
+  optionValue ProductOptionValue? @relation(fields: [optionValueId], references: [id])
 }
 
-
 model Payments {
-  id String @id @default(auto()) @map("_id") @db.ObjectId
-  orderId String? @db.ObjectId @unique
-  userId String? @db.ObjectId
-  tranId String? 
-  status PaymentStatus @default(pending)
-  paymentAt DateTime?
-  amount Float
+  id              String        @id @default(auto()) @map("_id") @db.ObjectId
+  orderId         String?       @unique @db.ObjectId
+  userId          String?       @db.ObjectId
+  tranId          String?
+  status          PaymentStatus @default(pending)
+  paymentAt       DateTime?
+  amount          Float
   paymentIntentId String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  isDeleted   Boolean  @default(false)
+  isDeleted Boolean  @default(false)
 
-  order  Orders? @relation(fields: [orderId], references: [id])
-  user  User? @relation(fields: [userId], references: [id])
+  order        Orders?        @relation(fields: [orderId], references: [id])
+  user         User?          @relation(fields: [userId], references: [id])
   notification Notification[]
 }
 
-
-
 model Wishlist {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
-  userId    String?   @db.ObjectId
-  productId String?   @db.ObjectId
+  userId    String?  @db.ObjectId
+  productId String?  @db.ObjectId
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -459,39 +441,39 @@ model Wishlist {
 }
 
 model Reviews {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
-  userId    String?   @db.ObjectId
-  productId String?   @db.ObjectId 
+  id        String       @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String?      @db.ObjectId
+  productId String?      @db.ObjectId
   rating    Float
   comment   String?
   reply     String?
   status    ReviewStatus @default(pending)
-  isDeleted Boolean @default(false)
-  orderId   String  @db.ObjectId @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  isDeleted Boolean      @default(false)
+  orderId   String       @unique @db.ObjectId
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
 
   user    User?     @relation(fields: [userId], references: [id])
-  order    Orders?     @relation(fields: [orderId], references: [id])
+  order   Orders?   @relation(fields: [orderId], references: [id])
   product Products? @relation(fields: [productId], references: [id])
 
   @@unique([userId, productId])
 }
 
 model Notification {
-  id String @id @default(auto()) @map("_id") @db.ObjectId
-  receiverId String? @db.ObjectId
-  referenceId String? @db.ObjectId 
-  message String
+  id          String  @id @default(auto()) @map("_id") @db.ObjectId
+  receiverId  String? @db.ObjectId
+  referenceId String? @db.ObjectId
+  message     String
   description String?
-  isRead Boolean @default(false)
+  isRead      Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-   user    User?     @relation(fields: [receiverId], references: [id])
-   payment    Payments?     @relation(fields: [referenceId], references: [id])
-   orders    Orders?     @relation(fields: [referenceId], references: [id])
+  user    User?     @relation(fields: [receiverId], references: [id])
+  payment Payments? @relation(fields: [referenceId], references: [id])
+  orders  Orders?   @relation(fields: [referenceId], references: [id])
 }
 
 model Report {
@@ -506,49 +488,48 @@ model Report {
   user User @relation(fields: [userId], references: [id])
 }
 
-
 model Carousel {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  id        String  @id @default(auto()) @map("_id") @db.ObjectId
   title     String?
   image     String
   link      String?
-  index     Int      @default(0)
-  status    Boolean  @default(true)
-  isDeleted   Boolean  @default(false)
+  index     Int     @default(0)
+  status    Boolean @default(true)
+  isDeleted Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
 model Banner {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  id String @id @default(auto()) @map("_id") @db.ObjectId
 
   title       String?
   subtitle    String?
   description String?
 
-  image       String
-  mobileImg   String?
+  image     String
+  mobileImg String?
 
   badge       String?
   buttonText  String?
   link        String?
   productSlug String?
 
-  placement   BannerPlacement @default(home_hero)
-  type        BannerType      @default(promotional)
+  placement BannerPlacement @default(home_hero)
+  type      BannerType      @default(promotional)
 
   discountText String?
 
-  index       Int      @default(0)
-  status      Boolean  @default(true)
-  isDeleted   Boolean  @default(false)
+  index     Int     @default(0)
+  status    Boolean @default(true)
+  isDeleted Boolean @default(false)
 
-  startAt     DateTime?
-  endAt       DateTime?
+  startAt DateTime?
+  endAt   DateTime?
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([placement, status, isDeleted])
 }
@@ -558,12 +539,17 @@ enum BannerPlacement {
   home_top
   home_middle
   home_bottom
+  home_feature
+  home_banner
+  home_discount
+  home_follow
   shop_top
   category_top
   product_top
   product_sidebar
   flash_sale
   footer
+  page_heading
 }
 
 enum BannerType {
@@ -580,7 +566,7 @@ enum status {
   active
   blocked
 }
- 
+
 enum Role {
   admin
   sub_admin
@@ -606,17 +592,15 @@ enum orderStatus {
 
 enum PaymentStatus {
   pending
-  paid 
-  failed 
+  paid
+  failed
   refunded
 }
-
 
 enum CouponType {
   percentage
   fixed_amount
 }
-
 
 enum ReviewStatus {
   pending

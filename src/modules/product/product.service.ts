@@ -177,12 +177,16 @@ const createProduct = async (payload: Product) => {
     },
   });
 };
-const getAllProducts = async () => {
+const getAllProducts = async (categoryId?: string) => {
   const products = await prisma.products.findMany({
-    where: { isDeleted: false },
+    where: {
+      isDeleted: false,
+      ...(categoryId ? { categoryId } : {}),
+    },
     orderBy: { createdAt: "desc" },
     include: {
       images: true,
+      category: true,
       reviews: approvedRatingInclude,
     },
   });
