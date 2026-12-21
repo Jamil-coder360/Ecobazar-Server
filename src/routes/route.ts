@@ -18,6 +18,7 @@ import subCategoryRouter from "../modules/subCategory/subcategory.route.js";
 import paymentRouter from "../modules/payment/payment.route.js";
 import orderRouter from "../modules/order/order.route.js";
 import reportRouter from "../modules/report/report.route.js";
+import saleProductRouter from "../modules/saleProduct/saleProdut.Route.js";
 
 const router = Router();
 
@@ -97,6 +98,10 @@ const moduleRoutes = [
   {
     path: "/reports",
     route: reportRouter,
+  },
+  {
+    path: "/sale-products",
+    route: saleProductRouter,
   },
 ];
 
