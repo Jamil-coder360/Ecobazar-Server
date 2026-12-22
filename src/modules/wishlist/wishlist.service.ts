@@ -3,6 +3,15 @@ import prisma from "../../config/prisma.js";
 import AppError from "../../middleware/apperror.js";
 
 const addToWishlist = async (userId: string, productId: string) => {
+  const product = await prisma.products.findFirst({
+    where: { id: productId, isDeleted: false },
+    select: { id: true },
+  });
+
+  if (!product) {
+    throw new AppError(httpStatus.NOT_FOUND, "Product not found");
+  }
+
   const existing = await prisma.wishlist.findFirst({
     where: { userId, productId },
   });

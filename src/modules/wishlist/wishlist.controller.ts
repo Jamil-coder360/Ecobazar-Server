@@ -3,6 +3,7 @@ import httpStatus from "http-status";
 import catchAsync from "../../utils/catchAsync.js";
 import sendResponse from "../../utils/sendResponse.js";
 import wishlistService from "./wishlist.service.js";
+import AppError from "../../middleware/apperror.js";
 
 const sendWishlistResponse = (
   res: Response,
@@ -19,9 +20,16 @@ const sendWishlistResponse = (
 };
 
 const addToWishlist = catchAsync(async (req: Request, res: Response) => {
+  const productId =
+    req.body.productId ?? req.body.product_id ?? req.body.id ?? req.body._id;
+
+  if (typeof productId !== "string" || !productId.trim()) {
+    throw new AppError(httpStatus.BAD_REQUEST, "Product ID is required");
+  }
+
   const result = await wishlistService.addToWishlist(
     req.user.userId,
-    req.body.productId,
+    productId.trim(),
   );
   sendWishlistResponse(
     res,

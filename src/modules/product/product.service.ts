@@ -199,6 +199,7 @@ const getProductById = async (id: string) => {
     where: { id, isDeleted: false },
     include: {
       images: true,
+       brand: true,
       reviews: approvedRatingInclude,
     },
   });
@@ -210,6 +211,7 @@ const getProductById = async (id: string) => {
   return addRatingSummary(product);
 };
 
+
 const updateProduct = async (
   productId: string,
   payload: ProductUpdate
@@ -217,6 +219,8 @@ const updateProduct = async (
   const {
     category: categoryName,
     categoryId,
+    brandId,
+    subCategoryId,
     slug,
     images,
     ...productData
@@ -229,39 +233,26 @@ const updateProduct = async (
   // Update slug if name or slug is provided
   if (slug || productData.name) {
     updateData.slug =
-      slug?.trim() ||
-      generateSlug(productData.name!);
+      slug?.trim() || generateSlug(productData.name!);
   }
 
-  // Find category by name
-  if (categoryName) {
-    const existingCategory = await prisma.category.findFirst({
-      where: {
-        name: categoryName.trim(),
-      },
-    });
+  // Update category
+  if (categoryId || categoryName) {
+    const existingCategory = categoryId
+      ? await prisma.category.findUnique({
+          where: { id: categoryId },
+        })
+      : await prisma.category.findFirst({
+          where: { name: categoryName!.trim() },
+        });
 
     if (!existingCategory) {
       throw new AppError(
         httpStatus.NOT_FOUND,
-        `Category "${categoryName}" not found`
+        categoryId
+          ? "Category not found"
+          : `Category "${categoryName}" not found`
       );
-    }
-
-    updateData.category = {
-      connect: {
-        id: existingCategory.id,
-      },
-    };
-  }
-
-  if (categoryId) {
-    const existingCategory = await prisma.category.findUnique({
-      where: { id: categoryId },
-    });
-
-    if (!existingCategory) {
-      throw new AppError(httpStatus.NOT_FOUND, "Category not found");
     }
 
     updateData.category = {
@@ -269,6 +260,44 @@ const updateProduct = async (
     };
   }
 
+  // Update brand
+  if (brandId) {
+    const existingBrand = await prisma.brands.findUnique({
+      where: { id: brandId },
+    });
+
+    if (!existingBrand) {
+      throw new AppError(
+        httpStatus.NOT_FOUND,
+        "Brand not found"
+      );
+    }
+
+    updateData.brand = {
+      connect: { id: existingBrand.id },
+    };
+  }
+
+  // Update subcategory
+  if (subCategoryId) {
+    const existingSubCategory =
+      await prisma.subCategory.findUnique({
+        where: { id: subCategoryId },
+      });
+
+    if (!existingSubCategory) {
+      throw new AppError(
+        httpStatus.NOT_FOUND,
+        "Subcategory not found"
+      );
+    }
+
+    updateData.subCategory = {
+      connect: { id: existingSubCategory.id },
+    };
+  }
+
+  // Update images
   if (images) {
     updateData.images = {
       deleteMany: {},
@@ -283,11 +312,13 @@ const updateProduct = async (
     data: updateData,
     include: {
       category: true,
-      images: true,
+      subCategory: true,
       brand: true,
+      images: true,
     },
   });
 };
+
 
 const deleteProduct = async (id: string) => {
   return prisma.products.update({

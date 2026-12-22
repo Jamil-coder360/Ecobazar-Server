@@ -2,11 +2,61 @@ import httpStatus from "http-status";
 import type { PaymentStatus } from "@prisma/client";
 import prisma from "../../config/prisma.js";
 import AppError from "../../middleware/apperror.js";
+import config from "../../config/index.js";
+import Stripe from "stripe";
 
 type CreatePaymentPayload = {
   orderId: string;
   tranId?: string;
   paymentIntentId?: string;
+};
+
+const getStripe = () => {
+  if (!config.stripe_secret_key) {
+    throw new AppError(
+      httpStatus.INTERNAL_SERVER_ERROR,
+      "Stripe is not configured",
+    );
+  }
+
+  return new Stripe(config.stripe_secret_key);
+};
+
+const createCheckoutSession = async (
+  order: { id: string; orderNumber: string; totalPrice: number },
+  paymentId: string,
+) => {
+  const stripe = getStripe();
+  const clientOrigin = config.client_origin || "http://localhost:3000";
+  const successUrl =
+    config.stripe_success_url ||
+    `${clientOrigin}/payment-success?session_id={CHECKOUT_SESSION_ID}`;
+  const cancelUrl =
+    config.stripe_cancel_url || `${clientOrigin}/checkout`;
+
+  return stripe.checkout.sessions.create({
+    mode: "payment",
+    client_reference_id: order.id,
+    customer_creation: "always",
+    metadata: {
+      orderId: order.id,
+      paymentId,
+    },
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: config.stripe_currency,
+          unit_amount: Math.round(order.totalPrice * 100),
+          product_data: {
+            name: `Order ${order.orderNumber}`,
+          },
+        },
+      },
+    ],
+    success_url: successUrl,
+    cancel_url: cancelUrl,
+  });
 };
 
 const ensurePayment = async (paymentId: string) => {
@@ -37,15 +87,27 @@ const createPayment = async (
     where: { orderId: payload.orderId },
   });
 
-  if (existing && !existing.isDeleted) {
+  if (existing && !existing.isDeleted && existing.status !== "pending") {
     throw new AppError(
       httpStatus.CONFLICT,
       "Payment already exists for this order",
     );
   }
 
-  if (existing) {
-    return prisma.payments.update({
+  let payment;
+
+  if (existing && !existing.isDeleted) {
+    payment = await prisma.payments.update({
+      where: { id: existing.id },
+      data: {
+        amount: order.totalPrice,
+        tranId: payload.tranId ?? existing.tranId,
+        paymentIntentId:
+          payload.paymentIntentId ?? existing.paymentIntentId,
+      },
+    });
+  } else if (existing) {
+    payment = await prisma.payments.update({
       where: { id: existing.id },
       data: {
         userId,
@@ -57,17 +119,132 @@ const createPayment = async (
         isDeleted: false,
       },
     });
+  } else {
+    payment = await prisma.payments.create({
+      data: {
+        orderId: order.id,
+        userId,
+        amount: order.totalPrice,
+        tranId: payload.tranId ?? null,
+        paymentIntentId: payload.paymentIntentId ?? null,
+      },
+    });
   }
 
-  return prisma.payments.create({
-    data: {
-      orderId: order.id,
-      userId,
-      amount: order.totalPrice,
-      tranId: payload.tranId ?? null,
-      paymentIntentId: payload.paymentIntentId ?? null,
+  let checkoutSession;
+
+  if (payment.paymentIntentId) {
+    try {
+      checkoutSession = await getStripe().checkout.sessions.retrieve(
+        payment.paymentIntentId,
+      );
+    } catch {
+      checkoutSession = null;
+    }
+  }
+
+  if (!checkoutSession || checkoutSession.status !== "open") {
+    checkoutSession = await createCheckoutSession(order, payment.id);
+    payment = await prisma.payments.update({
+      where: { id: payment.id },
+      data: { paymentIntentId: checkoutSession.id },
+    });
+  }
+
+  return {
+    ...payment,
+    checkoutUrl: checkoutSession.url,
+  };
+};
+
+const handleWebhook = async (rawBody: Buffer, signature: string) => {
+  if (!config.stripe_webhook_secret) {
+    throw new AppError(
+      httpStatus.INTERNAL_SERVER_ERROR,
+      "Stripe webhook is not configured",
+    );
+  }
+
+  let event: Stripe.Event;
+
+  try {
+    event = getStripe().webhooks.constructEvent(
+      rawBody,
+      signature,
+      config.stripe_webhook_secret,
+    );
+  } catch (error) {
+    if (error instanceof Stripe.errors.StripeSignatureVerificationError) {
+      throw new AppError(
+        httpStatus.BAD_REQUEST,
+        "Invalid Stripe webhook signature",
+      );
+    }
+
+    throw error;
+  }
+
+  if (
+    event.type !== "checkout.session.completed" &&
+    event.type !== "checkout.session.async_payment_succeeded" &&
+    event.type !== "checkout.session.async_payment_failed"
+  ) {
+    return;
+  }
+
+  const session = event.data.object as Stripe.Checkout.Session;
+  const paymentId = session.metadata?.paymentId;
+  const orderId = session.metadata?.orderId ?? session.client_reference_id;
+
+  if (!paymentId && !orderId) {
+    throw new AppError(
+      httpStatus.BAD_REQUEST,
+      "Stripe session metadata is missing",
+    );
+  }
+
+  const payment = await prisma.payments.findFirst({
+    where: {
+      ...(paymentId ? { id: paymentId } : {}),
+      ...(orderId ? { orderId } : {}),
+      isDeleted: false,
     },
   });
+
+  if (!payment) {
+    throw new AppError(httpStatus.NOT_FOUND, "Payment not found");
+  }
+
+  const status =
+    event.type === "checkout.session.async_payment_failed"
+      ? "failed"
+      : event.type === "checkout.session.async_payment_succeeded" ||
+          session.payment_status === "paid"
+        ? "paid"
+        : "pending";
+
+  await prisma.$transaction([
+    prisma.payments.update({
+      where: { id: payment.id },
+      data: {
+        status,
+        paymentIntentId: session.id,
+        tranId:
+          typeof session.payment_intent === "string"
+            ? session.payment_intent
+            : payment.tranId,
+        ...(status === "paid" ? { paymentAt: new Date() } : {}),
+      },
+    }),
+    ...(payment.orderId
+      ? [
+          prisma.orders.update({
+            where: { id: payment.orderId },
+            data: { isPaid: status === "paid" },
+          }),
+        ]
+      : []),
+  ]);
 };
 
 const getMyPayments = async (userId: string) =>
@@ -83,6 +260,140 @@ const getAllPayments = async () =>
     include: { order: true, user: true },
     orderBy: { createdAt: "desc" },
   });
+
+
+
+
+const verifyCheckoutSession = async (
+  sessionId: string,
+  userId: string,
+) => {
+  if (!sessionId || !sessionId.startsWith("cs_")) {
+    throw new AppError(
+      httpStatus.BAD_REQUEST,
+      "Invalid Stripe checkout session ID",
+    );
+  }
+
+  // Retrieve the actual session from Stripe
+  const session = await getStripe().checkout.sessions.retrieve(sessionId);
+
+  const paymentId = session.metadata?.paymentId;
+  const orderId = session.metadata?.orderId ?? session.client_reference_id;
+
+  if (!paymentId || !orderId) {
+    throw new AppError(
+      httpStatus.BAD_REQUEST,
+      "Stripe session metadata is missing",
+    );
+  }
+
+  // Verify payment belongs to the logged-in user
+  const payment = await prisma.payments.findFirst({
+    where: {
+      id: paymentId,
+      orderId,
+      userId,
+      isDeleted: false,
+    },
+  });
+
+  if (!payment) {
+    throw new AppError(
+      httpStatus.NOT_FOUND,
+      "Payment not found for this user",
+    );
+  }
+
+  // Make sure this is the session created for this payment
+  if (payment.paymentIntentId !== session.id) {
+    throw new AppError(
+      httpStatus.BAD_REQUEST,
+      "Stripe session does not match this payment",
+    );
+  }
+
+  // Verify amount and currency
+  const expectedAmount = Math.round(Number(payment.amount) * 100);
+
+  if (
+    session.amount_total !== expectedAmount ||
+    session.currency?.toLowerCase() !== config.stripe_currency.toLowerCase()
+  ) {
+    throw new AppError(
+      httpStatus.BAD_REQUEST,
+      "Payment amount or currency does not match",
+    );
+  }
+
+  // Payment is not completed yet
+  if (session.payment_status !== "paid") {
+    return {
+      status: session.status === "expired" ? "failed" : "pending",
+      orderId: payment.orderId,
+      paymentId: payment.id,
+      message: "Payment has not been confirmed yet",
+    };
+  }
+
+
+if (!payment.orderId) {
+  throw new AppError(
+    httpStatus.BAD_REQUEST,
+    "Payment is not linked to an order",
+  );
+}
+
+await prisma.$transaction([
+  prisma.payments.update({
+    where: { id: payment.id },
+    data: {
+      status: "paid",
+      paymentAt: payment.paymentAt ?? new Date(),
+      tranId:
+        typeof session.payment_intent === "string"
+          ? session.payment_intent
+          : payment.tranId,
+    },
+  }),
+
+  prisma.orders.update({
+    where: { id: payment.orderId },
+    data: { isPaid: true },
+  }),
+]);
+
+
+  // Stripe confirms payment: synchronize database
+  // await prisma.$transaction([
+  //   prisma.payments.update({
+  //     where: { id: payment.id },
+  //     data: {
+  //       status: "paid",
+  //       paymentAt: payment.paymentAt ?? new Date(),
+  //       tranId:
+  //         typeof session.payment_intent === "string"
+  //           ? session.payment_intent
+  //           : payment.tranId,
+  //     },
+  //   }),
+  //   // prisma.orders.update({
+  //   //   where: { id: payment.orderId },
+  //   //   data: { isPaid: true },
+  //   // }),
+
+
+
+
+  // ]);
+
+  return {
+    status: "paid",
+    orderId: payment.orderId,
+    paymentId: payment.id,
+    message: "Payment verified successfully",
+  };
+};
 
 const getPaymentById = async (
   paymentId: string,
@@ -143,7 +454,9 @@ const deletePayment = async (paymentId: string) => {
 
 export default {
   createPayment,
+  handleWebhook,
   getMyPayments,
+  verifyCheckoutSession,
   getAllPayments,
   getPaymentById,
   updatePaymentStatus,

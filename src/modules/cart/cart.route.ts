@@ -3,7 +3,7 @@ import auth from "../../middleware/auth.js";
 import cartController from "./cart.controller.js";
 
 const router = Router();
-const authenticated = auth("user", "admin", "supper_admin", "sub_admin");
+const authenticated = auth("user", "admin", "super_admin", "sub_admin");
 
 router.post("/items", authenticated, cartController.addItem);
 router.get("/", authenticated, cartController.getMyCart);

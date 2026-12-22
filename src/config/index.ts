@@ -34,6 +34,16 @@ export default {
   jwt_secret: process.env.JWT_SECRET,
   jwt_access_expires_in: process.env.JWT_ACCESS_EXPIRES_IN || "3d",
   jwt_refresh_expires_in: process.env.JWT_REFRESH_EXPIRES_IN || "7d",
+  // google_client_id: process.env.GOOGLE_CLIENT_ID,
+  // google_client_secret: process.env.GOOGLE_CLIENT_SECRET,
+  // google_redirect_uri: process.env.GOOGLE_REDIRECT_URI,
+  firebase_project_id: process.env.FIREBASE_PROJECT_ID,
+  stripe_secret_key: process.env.STRIPE_SECRET_KEY,
+  stripe_webhook_secret: process.env.STRIPE_WEBHOOK_SECRET,
+  stripe_currency: process.env.STRIPE_CURRENCY || "usd",
+  stripe_success_url: process.env.STRIPE_SUCCESS_URL,
+  stripe_cancel_url: process.env.STRIPE_CANCEL_URL,
+  client_origin: process.env.CLIENT_ORIGIN,
 
   aws ,
   cloudinary 

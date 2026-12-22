@@ -30,6 +30,21 @@ const createPayment = catchAsync(async (req: Request, res: Response) => {
   );
 });
 
+const handleWebhook = catchAsync(async (req: Request, res: Response) => {
+  const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
+  const signature = req.headers["stripe-signature"];
+
+  if (!rawBody || typeof signature !== "string") {
+    throw new AppError(
+      httpStatus.BAD_REQUEST,
+      "Stripe webhook signature is required",
+    );
+  }
+
+  await paymentService.handleWebhook(rawBody, signature);
+  res.status(httpStatus.OK).json({ received: true });
+});
+
 const getMyPayments = catchAsync(async (req: Request, res: Response) => {
   const result = await paymentService.getMyPayments(
     req.user.userId as string,
@@ -51,6 +66,33 @@ const getAllPayments = catchAsync(async (_req: Request, res: Response) => {
     result,
   );
 });
+
+
+const verifyCheckoutSession = catchAsync(
+  async (req: Request, res: Response) => {
+    const sessionId = String(req.query.session_id || "");
+
+    if (!sessionId) {
+      throw new AppError(
+        httpStatus.BAD_REQUEST,
+        "Stripe session_id is required",
+      );
+    }
+
+    const result = await paymentService.verifyCheckoutSession(
+      sessionId,
+      req.user.userId as string,
+    );
+
+    sendPaymentResponse(
+      res,
+      httpStatus.OK,
+      "Payment verification completed",
+      result,
+    );
+  },
+);
+
 
 const getPaymentById = catchAsync(async (req: Request, res: Response) => {
   const role = req.user.role as string;
@@ -107,9 +149,11 @@ const deletePayment = catchAsync(async (req: Request, res: Response) => {
 
 export default {
   createPayment,
+  handleWebhook,
   getMyPayments,
   getAllPayments,
   getPaymentById,
   updatePaymentStatus,
   deletePayment,
+  verifyCheckoutSession,
 };

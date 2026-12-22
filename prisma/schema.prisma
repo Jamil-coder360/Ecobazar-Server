@@ -267,7 +267,7 @@ model Products {
   reviews        Reviews[]
   orderItems     OrderItems[]
   cartItems      CartItem[]
-  saleProduct SaleProduct?
+  saleProduct    SaleProduct?
 }
 
 model Images {
@@ -321,7 +321,6 @@ model productDiscount {
   product Products? @relation(fields: [productId], references: [id])
 }
 
-
 model SaleProduct {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
   productId String   @unique @db.ObjectId
@@ -334,6 +333,7 @@ model SaleProduct {
 
   @@index([status, index])
 }
+
 //cups code 
 model Coupons {
   id           String     @id @default(auto()) @map("_id") @db.ObjectId

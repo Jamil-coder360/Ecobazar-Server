@@ -38,10 +38,39 @@ const forgatePassword = catchAsync(async (req, res)=>{
   });
 });
 
+const resetPassword = catchAsync(async (req, res) => {
+  const result = await authService.resetPassword(
+    req.user?.id,
+    req.body,
+  );
+
+  sendResponse(res, {
+    success: true,
+    statusCode: httpStatus.OK,
+    message: "Password reset successfully",
+    data: result,
+  });
+});
+
+const firebaseLogin = catchAsync(async (req, res) => {
+  const credential =
+    req.body.credential || req.body.idToken || req.body.token;
+  const result = await authService.firebaseLogin(credential);
+
+  sendResponse(res, {
+    success: true,
+    statusCode: httpStatus.OK,
+    message: "Firebase login successful",
+    data: result,
+  });
+});
+
 const authController = {
   login,
   changePassword,
-  forgatePassword
+  forgatePassword,
+  resetPassword,
+  firebaseLogin,
 };
 
 export default authController;

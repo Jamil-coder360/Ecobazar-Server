@@ -7,6 +7,42 @@ type CreateOrderPayload = {
   addressId: string;
   couponCode?: string;
   note?: string;
+  items?: Array<{
+    productId?: string;
+    id?: string;
+    optionValueId?: string;
+    quantity: number;
+  }>;
+  cartItems?: Array<{
+    productId?: string;
+    id?: string;
+    optionValueId?: string;
+    quantity: number;
+  }>;
+};
+
+type CheckoutItem = {
+  productId: string;
+  optionValueId: string | null;
+  quantity: number;
+  price: number;
+  product: {
+    id: string;
+    name: string;
+    stock: number;
+    status: boolean;
+    isDeleted: boolean;
+  };
+  optionValue:
+    | {
+        isDeleted: boolean;
+        quantity: number;
+        price: number;
+        productOption: {
+          product: { id: string } | null;
+        } | null;
+      }
+    | null;
 };
 
 const generateOrderNumber = () =>
@@ -67,13 +103,105 @@ const createOrder = async (
     );
   }
 
-  if (!cart || cart.items.length === 0) {
+ let checkoutItems: CheckoutItem[] = (cart?.items ?? []).map((item) => {
+  const product =
+    item.product ?? item.optionValue?.productOption?.product;
+
+  const productId = item.productId ?? product?.id;
+
+  if (!productId || !product) {
+    throw new AppError(
+      httpStatus.BAD_REQUEST,
+      "Cart item has no valid product",
+    );
+  }
+
+  return {
+    ...item,
+    productId,
+    product,
+  };
+});
+
+  const submittedItems =
+    payload.items?.length ? payload.items : payload.cartItems;
+
+  if (checkoutItems.length === 0 && submittedItems?.length) {
+    const requestedItems = submittedItems.map((item) => ({
+      productId: item.productId ?? item.id,
+      optionValueId: item.optionValueId,
+      quantity: Number(item.quantity),
+    }));
+
+    if (
+      requestedItems.some(
+        (item) =>
+          !item.productId ||
+          !Number.isInteger(item.quantity) ||
+          item.quantity <= 0,
+      )
+    ) {
+      throw new AppError(
+        httpStatus.BAD_REQUEST,
+        "Invalid checkout items",
+      );
+    }
+
+    const products = await prisma.products.findMany({
+      where: {
+        id: { in: requestedItems.map((item) => item.productId as string) },
+        isDeleted: false,
+      },
+    });
+    const optionValues = await prisma.productOptionValue.findMany({
+      where: {
+        id: {
+          in: requestedItems
+            .map((item) => item.optionValueId)
+            .filter((id): id is string => Boolean(id)),
+        },
+        isDeleted: false,
+      },
+      include: {
+        productOption: {
+          include: { product: true },
+        },
+      },
+    });
+
+    checkoutItems = requestedItems.map((item) => {
+      const product = products.find(
+        (candidate) => candidate.id === item.productId,
+      );
+      const optionValue = optionValues.find(
+        (candidate) => candidate.id === item.optionValueId,
+      );
+
+      if (!product) {
+        throw new AppError(
+          httpStatus.BAD_REQUEST,
+          "One or more checkout products are unavailable",
+        );
+      }
+
+      return {
+        productId: product.id,
+        optionValueId: item.optionValueId ?? null,
+        quantity: item.quantity,
+        price: optionValue?.price ?? product.price,
+        product,
+        optionValue: optionValue ?? null,
+      };
+    });
+  }
+
+  if (checkoutItems.length === 0) {
     throw new AppError(httpStatus.BAD_REQUEST, "Cart is empty");
   }
 
   let subtotal = 0;
 
-  for (const item of cart.items) {
+  for (const item of checkoutItems) {
     if (!item.product || item.product.isDeleted || !item.product.status) {
       throw new AppError(
         httpStatus.BAD_REQUEST,
@@ -169,8 +297,14 @@ const createOrder = async (
         userId,
         couponId: coupon?.id,
         note: payload.note,
+        payments: {
+          create: {
+            userId,
+            amount: totalPrice,
+          },
+        },
         orderItems: {
-          create: cart.items.map((item) => ({
+          create: checkoutItems.map((item) => ({
             productId: item.productId,
             optionValueId: item.optionValueId,
             quantity: item.quantity,
@@ -179,13 +313,13 @@ const createOrder = async (
         },
       },
     }),
-    ...cart.items.map((item) =>
+    ...checkoutItems.map((item) =>
       prisma.products.update({
         where: { id: item.productId as string },
         data: { stock: { decrement: item.quantity } },
       }),
     ),
-    ...cart.items
+    ...checkoutItems
       .filter((item) => item.optionValueId)
       .map((item) =>
         prisma.productOptionValue.update({
@@ -193,7 +327,9 @@ const createOrder = async (
           data: { quantity: { decrement: item.quantity } },
         }),
       ),
-    prisma.cartItem.deleteMany({ where: { cartId: cart.id } }),
+    ...(cart
+      ? [prisma.cartItem.deleteMany({ where: { cartId: cart.id } })]
+      : []),
     ...(coupon
       ? [
           prisma.couponUsage.create({
@@ -301,13 +437,33 @@ const getOrderById = async (
       isDeleted: false,
       ...(isAdmin ? {} : { userId }),
     },
+include: {
+  user: true,
+
+  orderItems: {
     include: {
-      user: true,
-      orderItems: { include: { product: true, optionValue: true } },
-      shippingAddress: { include: { zone: true } },
-      coupons: true,
-      payments: true,
+      product: true,
+      optionValue: {
+        include: {
+          productOption: {
+            include: {
+              product: true,
+            },
+          },
+        },
+      },
     },
+  },
+
+  shippingAddress: {
+    include: {
+      zone: true,
+    },
+  },
+
+  coupons: true,
+  payments: true,
+},
   });
 
   if (!order) {

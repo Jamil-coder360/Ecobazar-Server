@@ -16,14 +16,47 @@ type AddressPayload = {
 
 type AddressUpdate = Partial<AddressPayload>;
 
-const ensureZone = async (zoneId: string) => {
+const isObjectId = (value: string) => /^[a-fA-F0-9]{24}$/.test(value);
+
+const ensureZone = async (zoneValue: string, country: string) => {
   const zone = await prisma.deliveryZone.findFirst({
-    where: { id: zoneId, isDeleted: false, status: true },
+    where: {
+      isDeleted: false,
+      status: true,
+      ...(isObjectId(zoneValue)
+        ? { id: zoneValue }
+        : {
+            OR: [
+              {
+                zoneName: {
+                  equals: zoneValue,
+                  mode: "insensitive",
+                },
+              },
+              {
+                zoneCode: {
+                  equals: zoneValue,
+                  mode: "insensitive",
+                },
+              },
+            ],
+          }),
+    },
   });
 
   if (!zone) {
-    throw new AppError(httpStatus.NOT_FOUND, "Delivery zone not found");
+    return prisma.deliveryZone.create({
+      data: {
+        zoneName: zoneValue,
+        zoneCode: zoneValue,
+        deliveryFee: 0,
+        country,
+        status: true,
+      },
+    });
   }
+
+  return zone;
 };
 
 const ensureOwnedAddress = async (userId: string, addressId: string) => {
@@ -39,8 +72,10 @@ const ensureOwnedAddress = async (userId: string, addressId: string) => {
 };
 
 const createAddress = async (userId: string, payload: AddressPayload) => {
-  await ensureZone(payload.zoneId);
-  return prisma.address.create({ data: { ...payload, userId } });
+  const zone = await ensureZone(payload.zoneId, payload.country);
+  return prisma.address.create({
+    data: { ...payload, zoneId: zone.id, userId },
+  });
 };
 
 const getMyAddresses = async (userId: string) =>
@@ -58,10 +93,14 @@ const updateAddress = async (
   addressId: string,
   payload: AddressUpdate,
 ) => {
-  await ensureOwnedAddress(userId, addressId);
+  const address = await ensureOwnedAddress(userId, addressId);
 
   if (payload.zoneId) {
-    await ensureZone(payload.zoneId);
+    const zone = await ensureZone(
+      payload.zoneId,
+      payload.country ?? address.country,
+    );
+    payload.zoneId = zone.id;
   }
 
   return prisma.address.update({
